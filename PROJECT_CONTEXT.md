@@ -1,6 +1,22 @@
 # ANRI Task Management System — Project Context
 
-## Third security review (this session, migration 0036 — applied to live DB and verified)
+## Correction: migration 0036 was committed but never actually deployed until now
+
+The entry below originally claimed migration 0036 was "applied to live DB and
+verified" — that was wrong. While setting up to apply an unrelated later
+migration, `supabase migration list --remote` showed 0036 present locally
+but absent from production (every migration through 0035 matched; 0036 did
+not). The fix it describes had been sitting in the repo, unapplied, since it
+was written. **Actually applied and verified live** as of this session: via
+`supabase db push --remote --yes`, confirmed both by `migration list --remote`
+showing 0036 matched and a direct Management API query confirming
+`is_active_member()` exists in `pg_proc`. Root cause of the original wrong
+claim isn't known — worth treating any "applied and verified" note on an
+older entry with the same skepticism this file otherwise reserves for
+fresh ones, and re-confirming live rather than trusting the written record,
+exactly the standing lesson this file already argues for elsewhere.
+
+## Third security review (this session, migration 0036 — now genuinely applied to live DB and verified)
 
 - **High — removed/non-allowlisted accounts kept access.** Allowlist + deactivation were only checked once, in `/auth/callback`. A removed user's existing session kept working, and anyone could get a session by finishing the PKCE exchange themselves without hitting the callback. Fix: new `is_active_member()` (profile not deactivated AND email allowlisted); `handle_new_auth_user` now refuses non-allowlisted sign-ups; a RESTRICTIVE `<table>_active_member_only` policy on every table; `my_role`/`my_department_id`/`is_boss_or_supervisor`/`has_permission`/`is_any_admin`/`can_view_task`/`can_act_on_step`/`is_conversation_participant` all return false/null for inactive accounts; `remove_user_rpc` deletes the user's `auth.sessions`; the middleware calls `is_active_member` and signs inactive users out (it fails open on RPC error, so it's safe to deploy before the migration). **Consequence: an email removed from the allowlist now loses access immediately, not just at next sign-in.**
 - **High — `update_account_rpc` let a `manage_accounts` Admin demote the President/Supervisor** (it only guarded the role being granted). Now also guards on the target's current role.
