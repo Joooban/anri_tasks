@@ -45,6 +45,7 @@ exactly the standing lesson this file already argues for elsewhere.
 - **Low — no message size cap**: 5000 chars (`MAX_MESSAGE_LENGTH`) in the textarea + action; `send_message_rpc` caps the ciphertext at 30000.
 - **Dependabot** (`.github/dependabot.yml`): weekly npm update PRs.
 - **Dependencies**: Next.js 16.3.0 → 16.4.3 (multiple critical RCE advisories), plus `npm audit fix` (sharp, zod, source-map-js). `npm audit` now clean.
+- **Next.js 16.4.3 → 16.4.6** (security advisory flagged by Next.js's own build tooling). Same-major patch bump, no codemod needed. `next` is pinned exactly (`"16.4.6"`, no caret) and `eslint-config-next` moved to 16.4.6 to match.
 - **Supabase Auth config (applied via Management API)**: email/password provider disabled (all 6 accounts are Google; app only uses `signInWithOAuth`). Session inactivity timeout/timebox NOT set — requires Pro plan.
 - **Shelved for budget — no database backups.** Free plan: 0 backups, PITR off. Pro (~$25/mo) would add daily backups and unlock session timeouts. Revisit before handover/production; until then a manual `npx supabase db dump` is the only safety net.
 
