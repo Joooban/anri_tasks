@@ -109,7 +109,7 @@ export default async function TaskDetailPage({
           {canManage && task.status === "cancelled" && (
             <DeleteTaskButton taskId={task.id} redirectTo="/tasks" />
           )}
-          {task.status === "done" && (
+          {task.status === "done" && task.reference_number && (
             <a
               href={`/tasks/${task.id}/pdf`}
               className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover dark:bg-brand dark:text-white dark:hover:bg-brand-hover"
