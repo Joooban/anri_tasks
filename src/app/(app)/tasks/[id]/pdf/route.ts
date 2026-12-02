@@ -58,11 +58,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   let buffer: Buffer;
   try {
     buffer = await renderTaskCompletionPdf(data);
-  } catch {
+  } catch (error) {
     // Same discipline as profile/files/[fileId]/route.ts's decryptBuffer
     // catch: a clean, generic 500 rather than letting Next's default
     // route-handler error handling take over and risk leaking a stack
-    // trace or raw error message to the client.
+    // trace or raw error message to the client. The error itself is still
+    // worth having — logged server-side only (Vercel logs), never sent to
+    // the client.
+    console.error(`Failed to render task-completion PDF for task ${id}:`, error);
     return NextResponse.json({ error: "This task's PDF could not be generated." }, { status: 500 });
   }
 
