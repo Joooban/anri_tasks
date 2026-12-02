@@ -55,7 +55,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     chain,
   };
 
-  const buffer = await renderTaskCompletionPdf(data);
+  let buffer: Buffer;
+  try {
+    buffer = await renderTaskCompletionPdf(data);
+  } catch {
+    // Same discipline as profile/files/[fileId]/route.ts's decryptBuffer
+    // catch: a clean, generic 500 rather than letting Next's default
+    // route-handler error handling take over and risk leaking a stack
+    // trace or raw error message to the client.
+    return NextResponse.json({ error: "This task's PDF could not be generated." }, { status: 500 });
+  }
 
   const fileName = `${task.reference_number}.pdf`;
   const asciiName = fileName.replace(/[^\x20-\x7E]/g, "_");
