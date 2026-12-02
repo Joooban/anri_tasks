@@ -1,5 +1,23 @@
 # ANRI Task Management System — Project Context
 
+## Migration 0037: `can_view_task()` gated chain visibility on step status (this session)
+
+**Root cause (confirmed via a direct `pg_proc` read before writing any code, not assumed)**: the live `can_view_task()` function (from `0036_security_hardening.sql`) granted chain-based visibility to *any* assignee in the task's relay chain — `exists (select 1 from task_assignees a where a.task_id = p_task_id and (a.profile_id = auth.uid() or ...))` — with no check on that row's own `status`. A later step's assignee could see the task (and its full chain, comments, attachments, audit log — every SELECT policy that matters routes through this one function) the moment the task was created, before the step ahead of them had done anything. Confirmed by reading the live function body via the Management API before touching the migration file.
+
+**Fix** (`0037_task_visibility_hierarchy.sql`): added `and a.status <> 'pending'` to that `exists` clause. `created_by`, `is_boss_or_supervisor()`, and the `task_visibility` branch are untouched and remain unconditional, per the design doc's Approach 3 (`docs/superpowers/specs/2026-12-02-approval-pdf-visibility-assistant-design.md`).
+
+**Verification — live, on production (`dhbjfbdvsybwbbaxmnad`), not just the local file**:
+- `supabase db push --remote --yes` applied `0037`; `supabase migration list --remote` and a direct `select prosrc from pg_proc where proname = 'can_view_task'` via the Management API both confirmed the live function body contains `a.status <> 'pending'`.
+- No test accounts with password auth exist in this project (every real profile signs in via Google OAuth only — confirmed `encrypted_password is null` for all). Per this task's instructions, the "two real accounts" scenarios were verified against two actual existing profiles in different departments (General Contractor, Human Resources) by setting `request.jwt.claims`/`role authenticated` for each profile's UUID in direct SQL against production and reading through the *real* RLS-governed `tasks`/`task_assignees` SELECT policies (not just calling the function directly) — this exercises the exact same code path PostgREST/the browser session would, just scripted instead of clicked. Temporary two-step tasks were created via `create_task_rpc` for this, then deleted (cascade) immediately after:
+  - Before step 1 completed: the step-2 department's account got 0 rows back from both `tasks` and `task_assignees` for the task (and `can_view_task()` returned `false`) — confirms the gap was real and is now closed.
+  - After step 1 was completed via `complete_step_rpc`: the same account could see the task and both assignee rows, including step 1's `done` history — confirms the trickle-down behavior.
+  - A `boss_boss` account could see the same pending-step task throughout, including before step 1 completed — confirms the Boss/Supervisor branch stayed unconditional.
+  - A task created with the creator assigned to no step at all (`created_by` only) remained visible to its creator — confirms that branch stayed unconditional.
+- Regression check against **existing real production data**: several pre-existing single-step tasks (which, per `0023`, always start `'active'`, never `'pending'`) remained fully visible to their real assignees — zero behavior change for the common case.
+- `'skipped'` status: grepped `complete_step_rpc`, `confirm_step_rpc`, `block_step_rpc`, `unblock_step_rpc` across all migrations — none of them ever set `task_assignees.status = 'skipped'`, so this state isn't currently reachable through the app. The `<> 'pending'` comparison already handles it correctly regardless; not live-tested since there's no way to produce it.
+- `database.types.ts` regenerated from the live schema. The diff is larger than a pure line-wrap (a newer `supabase gen types` CLI version was used than last generated this file — adds `ComputedFields: never` per table, wraps some RPC `Args`/`Returns` onto multiple lines, bumps the embedded `PostgrestVersion` string, tweaks generic-constraint parenthesization), but contains **zero** actual table/column/RPC signature changes — verified by diffing with those known cosmetic patterns filtered out.
+- `npx tsc --noEmit`, `npx eslint .`, `npm run build` all clean.
+
 ## Correction: migration 0036 was committed but never actually deployed until now
 
 The entry below originally claimed migration 0036 was "applied to live DB and
