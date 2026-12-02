@@ -793,6 +793,22 @@ export type Database = {
           },
         ]
       }
+      task_reference_counters: {
+        Row: {
+          next_seq: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          next_seq?: number
+          year: number
+        }
+        Update: {
+          next_seq?: number
+          year?: number
+        }
+        Relationships: []
+      }
       task_types: {
         Row: {
           color: string
@@ -865,6 +881,7 @@ export type Database = {
           description: string | null
           id: string
           is_personal: boolean
+          reference_number: string | null
           status: string
           task_type_id: string | null
           title: string
@@ -879,6 +896,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_personal?: boolean
+          reference_number?: string | null
           status?: string
           task_type_id?: string | null
           title: string
@@ -892,6 +910,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_personal?: boolean
+          reference_number?: string | null
           status?: string
           task_type_id?: string | null
           title?: string
@@ -1065,6 +1084,10 @@ export type Database = {
       }
       my_department_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_role: { Args: Record<PropertyKey, never>; Returns: string }
+      next_task_reference_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       reactivate_user_rpc: {
         Args: { p_profile_id: string }
         Returns: undefined
