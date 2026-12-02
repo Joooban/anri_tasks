@@ -190,7 +190,7 @@ function ChainTable({ chain }: { chain: TaskPdfChainEntry[] }) {
     <View style={styles.table}>
       <View style={styles.tableHeaderRow}>
         <Text style={[styles.tableHeaderCell, styles.stepColumn]}>Step</Text>
-        <Text style={[styles.tableHeaderCell, styles.labelColumn]}>Task</Text>
+        <Text style={[styles.tableHeaderCell, styles.labelColumn]}>Assigned To</Text>
         <Text style={[styles.tableHeaderCell, styles.assigneeColumn]}>Completed By</Text>
         <Text style={[styles.tableHeaderCell, styles.completedColumn]}>Completed At</Text>
         <Text style={[styles.tableHeaderCell, styles.statusColumn]}>Status</Text>
