@@ -43,3 +43,6 @@ next-env.d.ts
 # supabase CLI local cache (e.g. linked-project.json) — machine-local state,
 # not project source
 /supabase/.temp/
+
+# isolated git worktrees used for subagent-driven development
+/.worktrees/
