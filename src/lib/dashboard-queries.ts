@@ -431,6 +431,9 @@ export async function getDocumentTemplates(): Promise<DocumentTemplateItem[]> {
   const { data } = await supabase
     .from("document_templates")
     .select("id,file_name,storage_path,created_at,uploader:profiles(full_name,email,nickname)")
+    // Department forms share this table; Company Overview lists only the
+    // company-wide templates (department_id null).
+    .is("department_id", null)
     .order("created_at", { ascending: false });
 
   const rows = (data ?? []) as unknown as Array<{
