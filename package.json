@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "verify": "tsc --noEmit && eslint . --max-warnings=0"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",
