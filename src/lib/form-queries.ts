@@ -37,12 +37,19 @@ export async function getFormsForDepartments(departmentIds: string[]): Promise<D
   if (ids.length === 0) return [];
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("document_templates")
-    .select("id,file_name,department_id,reference_code,process_group,department:departments(name,sort_order)")
-    .in("department_id", ids);
-
-  const rows = (data ?? []) as unknown as FormRow[];
+  // PostgREST caps a response at 1000 rows, so page through the table.
+  const rows: FormRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("document_templates")
+      .select("id,file_name,department_id,reference_code,process_group,department:departments(name,sort_order)")
+      .in("department_id", ids)
+      .order("id")
+      .range(from, from + 999);
+    const page = (data ?? []) as unknown as FormRow[];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
   const byDept = new Map<string, { name: string; sortOrder: number; rows: FormRow[] }>();
   for (const row of rows) {
     if (!row.department) continue;
