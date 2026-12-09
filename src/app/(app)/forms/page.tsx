@@ -19,12 +19,12 @@ export default async function FormsPage({
   const { profile } = current;
   const permissions = await getMyPermissions();
   const canManage = permissions.has("manage_document_templates");
-  const isBoss = profile.role === "boss_boss" || profile.role === "supervisor";
+  // Anyone who can manage forms (upload/delete on any department) must see every department.\n  const seesAllDepartments =\n    canManage || profile.role === "boss_boss" || profile.role === "supervisor";
 
   let body: React.ReactNode;
   let picker: React.ReactNode = null;
 
-  if (isBoss) {
+  if (seesAllDepartments) {
     const departments = await getDepartments();
     const all = await getFormsForDepartments(departments.map((d) => d.id));
     const slugById = new Map(departments.map((d) => [d.id, d.slug]));
