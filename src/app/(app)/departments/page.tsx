@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
 import { getCurrentProfile } from "@/lib/get-current-profile";
-import { getFullAccountDepartments } from "@/lib/queries";
+import { getDepartments } from "@/lib/queries";
 import { getMyPermissions, hasAnyPermission } from "@/lib/get-permissions";
 import {
   getDepartmentHealthGrid,
@@ -40,7 +40,8 @@ export default async function DepartmentsPage({
   const { trend: trendParam } = await searchParams;
   const trend: TrendBucket = TREND_BUCKETS.some((b) => b.value === trendParam) ? (trendParam as TrendBucket) : "week";
 
-  const departments = await getFullAccountDepartments();
+  const allDepartments = await getDepartments();
+  const departments = allDepartments.filter((d) => d.has_account);
   const [health, trendPoints, birthdays, templates] = await Promise.all([
     getDepartmentHealthGrid(departments),
     getCompletionRateTrend(trend),
@@ -101,7 +102,11 @@ export default async function DepartmentsPage({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <UpcomingBirthdaysCard items={birthdays} />
-        <DocumentTemplatesCard items={templates} canManage={permissions.has("manage_document_templates")} />
+        <DocumentTemplatesCard
+          items={templates}
+          canManage={permissions.has("manage_document_templates")}
+          departments={allDepartments.map((d) => ({ id: d.id, name: d.name }))}
+        />
       </div>
     </div>
   );

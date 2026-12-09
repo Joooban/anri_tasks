@@ -11,9 +11,11 @@ const initialState = { error: null as string | null };
 export function DocumentTemplatesCard({
   items,
   canManage,
+  departments,
 }: {
   items: DocumentTemplateItem[];
   canManage: boolean;
+  departments: { id: string; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState(uploadDocumentTemplate, initialState);
   const [deletingId, startDelete] = useTransition();
@@ -73,6 +75,24 @@ export function DocumentTemplatesCard({
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
             className="min-w-0 flex-1 text-xs text-zinc-600 dark:text-zinc-400"
           />
+          <label className="flex w-full items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+            <span className="shrink-0">Department</span>
+            <select
+              name="department_id"
+              defaultValue=""
+              className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              <option value="">Company-wide (no department)</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="w-full text-xs text-zinc-500 dark:text-zinc-400">
+            Pick a department to list this form on that department&apos;s Forms page. Leave it company-wide for general templates.
+          </p>
           <button
             type="submit"
             disabled={pending}

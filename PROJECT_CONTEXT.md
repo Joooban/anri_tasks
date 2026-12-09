@@ -1,5 +1,23 @@
 # ANRI Task Management System — Project Context
 
+## Department forms: ANRI's ISO forms as department-owned `document_templates`, a Forms page, and admin upload (this session, migration 0041)
+
+ANRI's 380 ISO forms (Word/Excel) are now in the app, grouped by owning department. A Forms page (`/forms`) lists each department's forms and each task shows a Related forms section for the departments involved.
+
+**Why `document_templates`, not a new table**: a form is exactly what that table already models (a downloadable official file in the `document-templates` bucket with the same permission, upload and signed-download path). `0041_department_forms.sql` extends it with `department_id`, `reference_code` (e.g. `ANRI-OP-HRO-HRM-10F01A`, parsed from the filename by `parseFormFilename()` in `src/lib/form-codes.ts`) and `process_group`. A second table would have duplicated the upload, storage and permission code. Downloads go through a route that redirects to a signed URL. Company-wide templates (no department) still show on Company Overview only; there is 1 of them.
+
+**Folder to department map** (`scripts/import-department-forms.ts`, `FOLDER_TO_SLUG`): each top-level folder of ANRI's `ANRI FORMS CY2026` tree maps to one department. The one exception is the Mine Engineering and Equipment folder, split by subfolder: the equipment-maintenance, cost-and-billing and equipment-forms subfolders (43 forms, MOED) go to Mine Operations and Equipment, and the ore-reserve/map-planning, mine-development/production-plan and mine-rehabilitation-plan subfolders (9 forms, METD) go to Mine Engineering and Tenement. This follows Ma'am LJ Aying's clarification (Dec 7, 2026). It is for the initial rollout and the two may be merged later. Merging would only mean changing the listing filter on the Forms page, not the data: every form keeps its `department_id` and nothing needs re-importing.
+
+**Separation is a listing rule, not a security boundary**: the Forms page and Related forms section show a user their own department's forms by default and let them browse others, but there is no RLS rule hiding one department's forms from another. The forms are blank templates, not records, and the client's concern is organization (people finding the right form), not secrecy. Don't build access control on `department_id` here; if that ever changes it needs real policies.
+
+**The two new departments**: `0041` adds Mine Quality Control and Shipment Department (`mine-quality-control-shipment`) and Systems Management Office (`systems-management-office`), both with accounts, because ANRI has forms for them. The migration is idempotent (`on conflict (slug) do nothing`).
+
+**Adding ANRI's pending forms**: either drop the files in the right folder and re-run `npx tsx scripts/import-department-forms.ts --root "<path>"`. It skips files already imported (same department and file name) and aborts on any folder it has no mapping for, so a new department's folder needs a line in `FOLDER_TO_SLUG` first. Or upload one at a time: Company Overview's "Official document templates" card now has a Department select (empty = company-wide). The action (`uploadDocumentTemplate` in `src/app/(app)/departments/template-actions.ts`) validates the id against `departments` server-side (an unknown id is an error, never a silent company-wide upload), stores `reference_code` from the filename, leaves `process_group` null, and uses the path `forms/<department-slug>/<uuid>-<safe name>`, the same as the import script. It revalidates `/forms` and `/departments`.
+
+**Ruling: `document_templates.department_id` is `on delete set null`**, matching the schema's other department FKs. No app path deletes departments. If one is ever deleted directly in SQL, its forms would reappear as company-wide templates on Company Overview. Delete or reassign them.
+
+**Verified live** (throwaway supervisor, real Company Overview form in Edge via Playwright): a `.docx` named `ANRI-SP-EMS-99F01, Claude Test Form.docx` uploaded to Systems Management Office appeared on `/forms?dept=systems-management-office` with code `ANRI-SP-EMS-99F01` and not on Company Overview; one uploaded with no department appeared on Company Overview only; a tampered department id was rejected with an error. Both test uploads (rows and storage objects) were deleted afterward, leaving 380 department rows, 1 company-wide template, and 380 objects under `forms/`.
+
 ## Task-completion PDF: `ANRI-TASK-` reference numbers and a Download PDF button (this session, migrations 0038–0040)
 
 A task that reaches `done` now gets a permanent reference number and can be downloaded as a one-page PDF certificate from its detail page.
