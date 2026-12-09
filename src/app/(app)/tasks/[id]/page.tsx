@@ -7,6 +7,7 @@ import { TaskStatusBadge } from "@/components/tasks/task-status-badge";
 import { RelayChain } from "@/components/tasks/relay-chain";
 import { CopyForViberButton } from "@/components/tasks/copy-for-viber-button";
 import { CommentsSection } from "@/components/tasks/comments-section";
+import { RelatedFormsPanel } from "@/components/tasks/related-forms-panel";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { Card, CardTitle, EmptyState } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -170,6 +171,8 @@ export default async function TaskDetailPage({
           </ul>
         </Card>
       )}
+
+      <RelatedFormsPanel creatorDepartmentId={task.creator_department_id} assignees={assignees} />
 
       <Card>
         <CardTitle className="mb-3">Comments</CardTitle>
