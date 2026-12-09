@@ -2,7 +2,7 @@
 // "ANRI-OP-HRO-HRM-10F01A, LEAVE FORM.doc" into a reference code and a
 // display title. No "@/" imports: scripts/import-department-forms.ts
 // imports this file by relative path.
-const EXTENSION = /\.(?:docx?|xlsx?)$/i;
+const EXTENSION = /\.(?:pdf|docx?|xlsx?|pptx?)$/i;
 const CODE = /^(ANRI-(?:OP|SP)(?:-[A-Z]+)+-\d+-?[FA]\d+[A-Z]?)/;
 
 export function parseFormFilename(fileName: string): {
