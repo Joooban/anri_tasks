@@ -50,12 +50,16 @@ type FormFile = {
   processGroup: string | null;
 };
 
-function walk(dir: string): string[] {
+// Office lock files ("~$...") and dotfiles are skipped silently; files with
+// any other extension are collected in `ignored` so the summary can list them.
+function walk(dir: string, ignored: string[]): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith("~$") || entry.name.startsWith(".")) continue;
     const p = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(p));
+    if (entry.isDirectory()) out.push(...walk(p, ignored));
     else if (extname(entry.name).toLowerCase() in CONTENT_TYPES) out.push(p);
+    else ignored.push(p);
   }
   return out;
 }
@@ -95,7 +99,8 @@ async function main() {
   });
 
   // Classify everything first so an unmapped folder aborts before any write.
-  const files = walk(root).sort().map((p) => classify(root, p));
+  const ignored: string[] = [];
+  const files = walk(root, ignored).sort().map((p) => classify(root, p));
   console.log(`${dryRun ? "[dry run] " : ""}Found ${files.length} files under ${root}`);
 
   const { data: depts, error: deptErr } = await supabase.from("departments").select("id, slug");
@@ -105,12 +110,19 @@ async function main() {
     if (!deptId.has(slug)) throw new Error(`Department slug not found in database: ${slug}`);
   }
 
-  const { data: existing, error: exErr } = await supabase
-    .from("document_templates")
-    .select("department_id, file_name")
-    .not("department_id", "is", null);
-  if (exErr) throw new Error(`Loading existing templates failed: ${exErr.message}`);
-  const seen = new Set((existing ?? []).map((r) => `${r.department_id}\u0000${r.file_name}`));
+  // PostgREST caps a response at 1000 rows, so page through the table.
+  const seen = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: exErr } = await supabase
+      .from("document_templates")
+      .select("department_id, file_name")
+      .not("department_id", "is", null)
+      .order("id")
+      .range(from, from + 999);
+    if (exErr) throw new Error(`Loading existing templates failed: ${exErr.message}`);
+    for (const r of page ?? []) seen.add(`${r.department_id}\u0000${r.file_name}`);
+    if ((page?.length ?? 0) < 1000) break;
+  }
 
   const summary = new Map<string, { done: number; skipped: number; failed: number }>();
   const bump = (slug: string, k: "done" | "skipped" | "failed") => {
@@ -173,6 +185,9 @@ async function main() {
     totalFailed += s.failed;
   }
   console.log(`TOTAL: ${total} ${label}, ${totalSkipped} skipped, ${totalFailed} failed (${files.length} files)`);
+  console.log(`IGNORED: ${ignored.length} files with an unsupported extension (only .doc/.docx/.xls/.xlsx are imported)`);
+  for (const p of ignored.slice(0, 20)) console.log(`  ${relative(root, p)}`);
+  if (ignored.length > 20) console.log(`  ... and ${ignored.length - 20} more`);
   if (totalFailed > 0) process.exitCode = 1;
 }
 
