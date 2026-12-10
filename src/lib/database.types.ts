@@ -459,30 +459,73 @@ export type Database = {
       document_templates: {
         Row: {
           created_at: string
+          department_id: string | null
           file_name: string
           id: string
+          process_group: string | null
+          reference_code: string | null
           storage_path: string
-          uploaded_by: string
+          uploaded_by: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           file_name: string
           id?: string
+          process_group?: string | null
+          reference_code?: string | null
           storage_path: string
-          uploaded_by: string
+          uploaded_by?: string | null
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           file_name?: string
           id?: string
+          process_group?: string | null
+          reference_code?: string | null
           storage_path?: string
-          uploaded_by?: string
+          uploaded_by?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: "document_templates_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "document_templates_uploaded_by_fkey"
             columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drafting_usage: {
+        Row: {
+          profile_id: string
+          usage_date: string
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          profile_id: string
+          usage_date?: string
+          use_count?: number
+        }
+        Update: {
+          profile_id?: string
+          usage_date?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drafting_usage_profile_id_fkey"
+            columns: ["profile_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -975,6 +1018,10 @@ export type Database = {
       }
       can_view_task: { Args: { p_task_id: string }; Returns: boolean }
       cancel_task_rpc: { Args: { p_task_id: string }; Returns: undefined }
+      check_and_use_draft_quota_rpc: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       complete_step_rpc: { Args: { p_assignee_id: string }; Returns: undefined }
       confirm_step_rpc: { Args: { p_assignee_id: string }; Returns: undefined }
       create_admin_role_rpc: {
