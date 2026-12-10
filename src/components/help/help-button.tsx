@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { HelpPanel } from "@/components/help/help-panel";
 
 /**
@@ -17,13 +17,19 @@ export function HelpButton({
   drafting?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Hand focus back to the Help button whenever the panel closes.
+  const close = useCallback(() => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }, []);
 
   return (
     <>
       {/* z-30 sits under the mobile menu overlay (z-40) and drawer (z-50), so
           it never covers the "Close menu" button. */}
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
