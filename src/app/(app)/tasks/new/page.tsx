@@ -3,6 +3,7 @@ import { getDepartments, getProfiles, getTaskTypes } from "@/lib/queries";
 import { getCurrentProfile } from "@/lib/get-current-profile";
 import { getPreview } from "@/lib/get-preview";
 import { TaskForm } from "@/components/tasks/task-form";
+import { getFormsForDepartments } from "@/lib/form-queries";
 
 export default async function NewTaskPage() {
   const current = await getCurrentProfile();
@@ -22,11 +23,20 @@ export default async function NewTaskPage() {
   // Removed accounts (see 0028_user_deactivation.sql) shouldn't be pickable
   // for new work going forward — they stay in the app's history untouched.
   const profiles = allProfiles.filter((p) => !p.deactivated_at);
+  // Every department's forms are loaded up front (a few hundred rows) so the
+  // Related forms box can follow the assignee chain as it is edited.
+  const forms = await getFormsForDepartments(departments.map((d) => d.id));
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">New Task</h1>
-      <TaskForm departments={departments} profiles={profiles} taskTypes={taskTypes} />
+      <TaskForm
+        departments={departments}
+        profiles={profiles}
+        taskTypes={taskTypes}
+        forms={forms}
+        creatorDepartmentId={current.profile.department_id}
+      />
     </div>
   );
 }
