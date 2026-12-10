@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { Sidebar } from "@/components/nav/sidebar";
 import { TopBar } from "@/components/nav/top-bar";
+import { HelpButton } from "@/components/help/help-button";
 import { PreviewBanner } from "@/components/preview/preview-banner";
 import type { Department, Role } from "@/lib/types";
 
@@ -25,6 +26,7 @@ export function AppShell({
   canAccessAdmin,
   unreadMessageCount,
   pendingApprovalCount,
+  draftingConfigured,
   children,
 }: {
   role: Role;
@@ -39,6 +41,8 @@ export function AppShell({
   canAccessAdmin: boolean;
   unreadMessageCount: number;
   pendingApprovalCount: number;
+  /** Server-evaluated; passed from the layout so the Help panel can show the drafting section. */
+  draftingConfigured?: boolean;
   children: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,8 +98,9 @@ export function AppShell({
             (the actual bug class, see task-mini-list.tsx and messages/
             page.tsx) would otherwise force the whole page to scroll
             horizontally instead of just that one element clipping. */}
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">{children}</main>
       </div>
+      <HelpButton draftingConfigured={draftingConfigured} />
     </div>
   );
 }

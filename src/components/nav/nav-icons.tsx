@@ -103,3 +103,13 @@ export function AccountsIcon() {
     </IconBase>
   );
 }
+
+export function FormsIcon() {
+  return (
+    <IconBase>
+      <path d="M5 2.5h6.5L15.5 6.5v11H5z" />
+      <path d="M11.5 2.5v4h4" />
+      <path d="M7.5 10.5h6M7.5 13.5h6" />
+    </IconBase>
+  );
+}

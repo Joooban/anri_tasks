@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Git worktrees used for isolated development each hold a full copy of
+    // the repo; linting from the root must not lint them a second time.
+    ".worktrees/**",
   ]),
 ]);
 

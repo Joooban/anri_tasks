@@ -32,6 +32,12 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# the template holds placeholders only, and is the handoff checklist of
+# variables the app needs
+!.env.example
+
+# throwaway test accounts created by scripts/test-session.mjs
+.test-sessions.json
 
 # vercel
 .vercel
@@ -43,3 +49,6 @@ next-env.d.ts
 # supabase CLI local cache (e.g. linked-project.json) — machine-local state,
 # not project source
 /supabase/.temp/
+
+# isolated git worktrees used for subagent-driven development
+/.worktrees/

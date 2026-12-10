@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { friendlyError } from "@/lib/friendly-error";
 import { safeStorageName } from "@/lib/storage-path";
+import { parseFormFilename } from "@/lib/form-codes";
 
 const ALLOWED_TEMPLATE_MIME_TYPES = new Set([
   "application/pdf",
@@ -42,11 +43,27 @@ export async function uploadDocumentTemplate(_prevState: { error: string | null 
     return { error: "That file type isn't supported. Use PDF, Word, Excel, or PowerPoint." };
   }
 
+  // The id is client-supplied, so confirm it's a real department. An unknown
+  // id is an error, never a silent company-wide upload.
+  const rawDepartment = formData.get("department_id");
+  const departmentIdInput = typeof rawDepartment === "string" ? rawDepartment.trim() : "";
+  let department: { id: string; slug: string } | null = null;
+  if (departmentIdInput) {
+    const { data } = await (await createClient())
+      .from("departments")
+      .select("id, slug")
+      .eq("id", departmentIdInput)
+      .maybeSingle();
+    if (!data) return { error: "That department doesn't exist. Pick one from the list." };
+    department = data;
+  }
+
   // Same reasoning as the task-attachment upload path (tasks/actions.ts):
   // service role rather than the user's own session, with authorization
   // already checked above instead of depending on a storage.objects policy.
   const serviceRole = createServiceRoleClient();
-  const path = `${crypto.randomUUID()}-${safeStorageName(file.name)}`;
+  const objectName = `${crypto.randomUUID()}-${safeStorageName(file.name)}`;
+  const path = department ? `forms/${department.slug}/${objectName}` : objectName;
   const bytes = Buffer.from(await file.arrayBuffer());
   const { error: uploadError } = await serviceRole.storage
     .from("document-templates")
@@ -55,13 +72,20 @@ export async function uploadDocumentTemplate(_prevState: { error: string | null 
 
   const { error: insertError } = await serviceRole
     .from("document_templates")
-    .insert({ file_name: file.name, storage_path: path, uploaded_by: userId });
+    .insert({
+      file_name: file.name,
+      storage_path: path,
+      uploaded_by: userId,
+      department_id: department?.id ?? null,
+      reference_code: parseFormFilename(file.name).referenceCode,
+    });
   if (insertError) {
     await serviceRole.storage.from("document-templates").remove([path]);
     return { error: friendlyError(insertError, "We couldn't save that template") };
   }
 
   revalidatePath("/departments");
+  revalidatePath("/forms");
   return { error: null };
 }
 
@@ -75,5 +99,6 @@ export async function deleteDocumentTemplate(id: string, storagePath: string) {
 
   await serviceRole.storage.from("document-templates").remove([storagePath]);
   revalidatePath("/departments");
+  revalidatePath("/forms");
   return { error: null };
 }

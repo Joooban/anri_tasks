@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Already this version's default, set explicitly so a future reader can
+  // see it's a deliberate choice rather than an unexamined default: only
+  // auto-apply security-advisory upgrades, never "latest" or experimental
+  // ones, without a human reviewing the change first.
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Security review finding: no HTTP security headers were set at all.
   // These four are safe, well-understood defaults. Content-Security-Policy
   // is handled separately, per-request, in src/lib/supabase/middleware.ts
