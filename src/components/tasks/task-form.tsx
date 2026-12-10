@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { createTask, type CreateTaskState } from "@/app/(app)/tasks/actions";
 import { AssigneeChainEditor, newStep, type ChainStep } from "@/components/tasks/assignee-chain-editor";
 import { VisibilityPicker, type VisibilityEntry } from "@/components/tasks/visibility-picker";
 import { LocalDateTimeField } from "@/components/ui/local-datetime-field";
+import { RelatedFormsList } from "@/components/tasks/related-forms-list";
+import type { DepartmentForms } from "@/lib/form-queries";
 import type { Department, Profile, TaskType } from "@/lib/types";
 
 const initialState: CreateTaskState = { error: null };
@@ -13,14 +15,33 @@ export function TaskForm({
   departments,
   profiles,
   taskTypes,
+  forms,
+  creatorDepartmentId,
 }: {
   departments: Department[];
   profiles: Profile[];
   taskTypes: TaskType[];
+  forms: DepartmentForms[];
+  creatorDepartmentId: string | null;
 }) {
   const [state, formAction, pending] = useActionState(createTask, initialState);
   const [chain, setChain] = useState<ChainStep[]>([newStep()]);
   const [visibility, setVisibility] = useState<VisibilityEntry[]>([]);
+
+  // Same rule as the task page: the creator's department plus every department
+  // in the chain (an individual counts as their own department).
+  const relatedForms = useMemo(() => {
+    const ids = new Set<string>();
+    if (creatorDepartmentId) ids.add(creatorDepartmentId);
+    for (const step of chain) {
+      if (step.department_id) ids.add(step.department_id);
+      if (step.profile_id) {
+        const deptId = profiles.find((p) => p.id === step.profile_id)?.department_id;
+        if (deptId) ids.add(deptId);
+      }
+    }
+    return forms.filter((d) => ids.has(d.departmentId));
+  }, [chain, creatorDepartmentId, forms, profiles]);
 
   return (
     <form action={formAction} className="flex max-w-2xl flex-col gap-5">
@@ -114,6 +135,16 @@ export function TaskForm({
           )}
         />
       </div>
+
+      {relatedForms.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Related forms</span>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Forms from your department and the departments in the chain. Download one, fill it out, then add it under Attachments.
+          </p>
+          <RelatedFormsList departments={relatedForms} />
+        </div>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="attachments" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
