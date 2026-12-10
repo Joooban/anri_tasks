@@ -1,18 +1,55 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createConversation } from "@/app/(app)/messages/actions";
 import { personDisplayName } from "@/components/ui/person-label";
 import type { Profile } from "@/lib/types";
 
-export function NewConversationButton({ people }: { people: Profile[] }) {
+/**
+ * With no optional props this is the Messages page's "+ New message" button
+ * (creates the conversation, then navigates to it). The optional props let the
+ * Help panel's drafting assistant reuse the same picker: `onCreated` replaces
+ * the navigation, and the others adjust labels / stacking.
+ */
+export function NewConversationButton({
+  people,
+  onCreated,
+  label = "+ New message",
+  confirmLabel = "Start",
+  pendingLabel = "Starting…",
+  title = "New message",
+  overlayClassName = "z-50",
+  triggerClassName = "rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover dark:bg-brand dark:text-white dark:hover:bg-brand-hover",
+  disabled = false,
+}: {
+  people: Profile[];
+  onCreated?: (conversationId: string) => void | Promise<void>;
+  label?: string;
+  confirmLabel?: string;
+  pendingLabel?: string;
+  title?: string;
+  overlayClassName?: string;
+  triggerClassName?: string;
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [groupName, setGroupName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+
+  // Embedded use (inside the Help dialog): Escape closes just this picker. The
+  // dialog's own Escape handler skips while [data-nested-dialog] is mounted.
+  useEffect(() => {
+    if (!open || !onCreated) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onCreated]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -32,32 +69,36 @@ export function NewConversationButton({ people }: { people: Profile[] }) {
     const isGroup = selected.size > 1;
     startTransition(async () => {
       const result = await createConversation(Array.from(selected), isGroup, isGroup ? groupName : null);
-      if (result.error) {
-        setError(result.error);
+      if (result.error || !result.conversationId) {
+        setError(result.error ?? "We couldn't start that conversation");
         return;
       }
       setOpen(false);
       setSelected(new Set());
       setGroupName("");
+      if (onCreated) {
+        await onCreated(result.conversationId);
+        return;
+      }
       router.push(`/messages/${result.conversationId}`);
     });
   }
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover dark:bg-brand dark:text-white dark:hover:bg-brand-hover"
-      >
-        + New message
+      <button type="button" disabled={disabled} onClick={() => setOpen(true)} className={triggerClassName}>
+        {label}
       </button>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div
+      data-nested-dialog={onCreated ? "" : undefined}
+      className={`fixed inset-0 ${overlayClassName} flex items-center justify-center bg-black/40 p-4`}
+    >
       <div className="flex max-h-[80vh] w-full max-w-sm flex-col gap-3 rounded-xl bg-white p-4 dark:bg-zinc-900">
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">New message</p>
+        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{title}</p>
 
         <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           {people.map((p) => (
@@ -88,7 +129,7 @@ export function NewConversationButton({ people }: { people: Profile[] }) {
             onClick={start}
             className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-60 dark:bg-brand dark:text-white"
           >
-            {pending ? "Starting…" : "Start"}
+            {pending ? pendingLabel : confirmLabel}
           </button>
           <button
             type="button"
