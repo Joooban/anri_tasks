@@ -6,6 +6,7 @@ import { getDepartments } from "@/lib/queries";
 import { getUnreadMessageCount } from "@/lib/messaging-queries";
 import { getMyPermissions, hasAnyPermission } from "@/lib/get-permissions";
 import { getPendingApprovalCount } from "@/lib/admin-queries";
+import { isDraftingConfigured } from "@/lib/drafting";
 import { AppShell } from "@/components/nav/app-shell";
 import { SignOutButton } from "@/components/nav/sign-out-button";
 
@@ -75,6 +76,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       canAccessAdmin={canAccessAdmin}
       unreadMessageCount={unreadMessageCount}
       pendingApprovalCount={pendingApprovalCount}
+      draftingConfigured={isDraftingConfigured()}
     >
       {children}
     </AppShell>

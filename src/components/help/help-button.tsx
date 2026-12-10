@@ -1,21 +1,14 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 import { HelpPanel } from "@/components/help/help-panel";
 
 /**
  * Persistent bottom-right Help button that owns the panel's open state.
  * `draftingConfigured` is a server-evaluated value (read where env vars are
- * available) threaded down from the layout through AppShell; `drafting` is the
- * drafting section node. Neither is used yet beyond gating the slot.
+ * available) threaded down from the layout through AppShell.
  */
-export function HelpButton({
-  draftingConfigured = false,
-  drafting,
-}: {
-  draftingConfigured?: boolean;
-  drafting?: ReactNode;
-}) {
+export function HelpButton({ draftingConfigured = false }: { draftingConfigured?: boolean }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   // Hand focus back to the Help button whenever the panel closes.
@@ -44,7 +37,7 @@ export function HelpButton({
         </span>
         Help
       </button>
-      {open && <HelpPanel onClose={close} drafting={draftingConfigured ? drafting : undefined} />}
+      {open && <HelpPanel onClose={close} draftingConfigured={draftingConfigured} />}
     </>
   );
 }

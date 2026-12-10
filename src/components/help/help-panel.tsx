@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import { DraftAssistant } from "@/components/help/draft-assistant";
 import { HELP_TOPICS, SUPPORT_EMAIL } from "@/lib/help-content";
 
 export function HelpPanel({
   onClose,
-  drafting,
+  draftingConfigured,
 }: {
   onClose: () => void;
-  /** Slot for the AI drafting section (filled in by a later task). Rendered
-      under its own heading only when provided. */
-  drafting?: ReactNode;
+  draftingConfigured: boolean;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -19,6 +18,8 @@ export function HelpPanel({
     closeRef.current?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        // A nested picker handles its own Escape; don't close the whole panel.
+        if (dialogRef.current?.querySelector("[data-nested-dialog]")) return;
         onClose();
         return;
       }
@@ -26,7 +27,7 @@ export function HelpPanel({
       if (e.key !== "Tab" || !dialogRef.current) return;
       const items = Array.from(
         dialogRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+          'a[href], button:not([disabled]), summary, input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
       );
       if (items.length === 0) return;
@@ -102,15 +103,12 @@ export function HelpPanel({
             </ul>
           </section>
 
-          {drafting && (
-            <section>
-              <h3 className="mb-2 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                Help writing a message
-              </h3>
-              {/* DRAFTING SLOT: filled by the drafting assistant task. */}
-              {drafting}
-            </section>
-          )}
+          <section>
+            <h3 className="mb-2 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+              Help writing a message
+            </h3>
+            <DraftAssistant draftingConfigured={draftingConfigured} />
+          </section>
 
           <section className="rounded-lg bg-zinc-50 p-4 text-base text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             Still stuck, or need something changed? Email{" "}

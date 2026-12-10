@@ -1,6 +1,9 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { getCurrentProfile } from "@/lib/get-current-profile";
+import { getProfiles } from "@/lib/queries";
+import type { Profile } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 import {
   DRAFT_NOT_CONFIGURED_ERROR,
@@ -68,4 +71,14 @@ export async function draftText(kind: "email" | "message", description: string):
     }
     return fail("Couldn't generate a draft right now — try again.");
   }
+}
+
+// Recipient list for the drafting panel's Send picker (same filter as the
+// Messages page: everyone active except yourself). Loaded on demand so the
+// layout doesn't fetch every profile on every page.
+export async function getMessageRecipients(): Promise<Profile[]> {
+  const current = await getCurrentProfile();
+  if (!current) return [];
+  const all = await getProfiles();
+  return all.filter((p) => p.id !== current.profile.id && !p.deactivated_at);
 }

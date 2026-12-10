@@ -1,5 +1,19 @@
 # ANRI Task Management System — Project Context
 
+## Help panel: free guide + scoped AI drafting assistant (this session)
+
+The persistent bottom-right Help button opens a panel with two separate parts. (1) A free, static guide (`src/lib/help-content.ts`): expandable questions and the support email, no API or database involved. (2) A drafting assistant (`src/components/help/draft-assistant.tsx`, server action `draftText` in `src/app/(app)/help/draft-actions.ts`) that turns a typed description into an Email (Copy button) or a Message (editable, then sent through the existing messaging action).
+
+**No-database-access guarantee**: the model call receives only the text typed into the box plus a fixed system prompt. It has no tools and reads no tasks, people, files or messages; the only database touch is the per-user quota counter. The reason: this is a general writing helper for staff, and any data access would need its own permission model and encryption handling. Keep it that way; do not add context or tools to the call without a design pass.
+
+**Cap**: 20 drafts per user per day (`drafting_usage`, `check_and_use_draft_quota_rpc`). The count resets at 8:00 AM Philippine time (the UTC date rolls over). A failed AI call still uses one of the 20. Model: `claude-haiku-5-5`, because drafting short emails/messages is a light task and the cheapest/fastest tier keeps cost per use negligible.
+
+**Sending**: the Message path reuses `NewConversationButton` (new optional props: `onCreated`, labels, `overlayClassName`; without them the Messages page behaves as before) and `sendMessage`. Choosing people and pressing Send creates (or reuses) the conversation, then sends the hand-editable draft. Nothing is ever auto-sent. The recipient list comes from `getMessageRecipients` (loaded on demand). The help panel's focus trap now includes form fields, and Escape inside the picker closes only the picker.
+
+**To switch it on**: add `ANTHROPIC_API_KEY` to Vercel's environment variables (and `.env.local` for local dev) and redeploy. Nothing else. Until then the panel shows "AI drafting isn't set up yet." (the layout evaluates `isDraftingConfigured()` on the server and passes a boolean down).
+
+**Verified**: no key (notice shown, guide works) and a fake key (form appears, "isn't configured correctly" error, no stuck state, Send path with a hand-typed draft delivered to a second test account). **Unverified until a real key is added**: the success path, refusal handling and the rate-limit message.
+
 ## Task-completion PDF: `ANRI-TASK-` reference numbers and a Download PDF button (this session, migrations 0038–0040)
 
 A task that reaches `done` now gets a permanent reference number and can be downloaded as a one-page PDF certificate from its detail page.

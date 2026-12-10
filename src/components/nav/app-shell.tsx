@@ -27,7 +27,6 @@ export function AppShell({
   unreadMessageCount,
   pendingApprovalCount,
   draftingConfigured,
-  drafting,
   children,
 }: {
   role: Role;
@@ -44,7 +43,6 @@ export function AppShell({
   pendingApprovalCount: number;
   /** Server-evaluated; passed from the layout so the Help panel can show the drafting section. */
   draftingConfigured?: boolean;
-  drafting?: ReactNode;
   children: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -102,7 +100,7 @@ export function AppShell({
             horizontally instead of just that one element clipping. */}
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">{children}</main>
       </div>
-      <HelpButton draftingConfigured={draftingConfigured} drafting={drafting} />
+      <HelpButton draftingConfigured={draftingConfigured} />
     </div>
   );
 }
