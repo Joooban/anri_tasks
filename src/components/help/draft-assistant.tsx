@@ -5,6 +5,7 @@ import Link from "next/link";
 import { draftText, getMessageRecipients } from "@/app/(app)/help/draft-actions";
 import { sendMessage } from "@/app/(app)/messages/actions";
 import { NewConversationButton } from "@/components/messages/new-conversation-button";
+import { MAX_MESSAGE_LENGTH } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 
 // Mirrors MAX_DRAFT_DESCRIPTION_LENGTH in src/lib/drafting.ts (server-only, so
@@ -29,6 +30,7 @@ export function DraftAssistant({ draftingConfigured }: { draftingConfigured: boo
   const [people, setPeople] = useState<Profile[] | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const [drafting, startDrafting] = useTransition();
 
   if (!draftingConfigured) {
@@ -78,12 +80,19 @@ export function DraftAssistant({ draftingConfigured }: { draftingConfigured: boo
 
   async function sendTo(conversationId: string) {
     setSendError(null);
-    const result = await sendMessage(conversationId, draft ?? "");
-    if (result.error) {
-      setSendError(result.error);
-      return;
+    setSending(true);
+    try {
+      const result = await sendMessage(conversationId, draft ?? "");
+      if (result.error) {
+        setSendError(result.error);
+        return;
+      }
+      setSentTo(conversationId);
+    } catch {
+      setSendError("We couldn't send that message");
+    } finally {
+      setSending(false);
     }
-    setSentTo(conversationId);
   }
 
   return (
@@ -165,6 +174,7 @@ export function DraftAssistant({ draftingConfigured }: { draftingConfigured: boo
                   setSentTo(null);
                 }}
                 rows={5}
+                maxLength={MAX_MESSAGE_LENGTH}
                 className={field}
               />
             </label>
@@ -172,7 +182,7 @@ export function DraftAssistant({ draftingConfigured }: { draftingConfigured: boo
               people={people ?? []}
               onCreated={sendTo}
               label={people === null ? "Loading people…" : "Send"}
-              disabled={people === null || !draft.trim()}
+              disabled={people === null || !draft.trim() || sending || sentTo !== null}
               title="Send to"
               confirmLabel="Send"
               pendingLabel="Sending…"

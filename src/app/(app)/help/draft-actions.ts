@@ -43,7 +43,7 @@ export async function draftText(kind: "email" | "message", description: string):
   if (!allowed) return fail("You've used today's 20 drafts. You can draft again after 8:00 AM.");
 
   try {
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 30_000, maxRetries: 1 });
     const response = await client.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
