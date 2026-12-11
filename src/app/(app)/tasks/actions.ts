@@ -32,6 +32,7 @@ const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/gif",
 ]);
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25 MiB, matches the old bucket-level limit
+const MAX_ATTACHMENT_COUNT = 10; // most files one task may carry
 
 const chainStepSchema = z
   .object({
@@ -87,14 +88,25 @@ export async function createTask(
   if (!profile) return { error: "No profile found for this account." };
   if (profile.role === "employee") return { error: "Employees can't create tasks." };
 
+  // chain/visibility are JSON from the client — malformed input must become a
+  // friendly error, not an uncaught 500.
+  let chain: unknown;
+  let visibility: unknown;
+  try {
+    chain = JSON.parse(String(formData.get("chain") ?? "[]"));
+    visibility = JSON.parse(String(formData.get("visibility") ?? "[]"));
+  } catch {
+    return { error: "Invalid form data." };
+  }
+
   const raw = {
     title: String(formData.get("title") ?? ""),
     description: String(formData.get("description") ?? ""),
     task_type_id: (formData.get("task_type_id") as string) || null,
     deadline: (formData.get("deadline") as string) || undefined,
     is_personal: formData.get("is_personal") === "on",
-    chain: JSON.parse(String(formData.get("chain") ?? "[]")),
-    visibility: JSON.parse(String(formData.get("visibility") ?? "[]")),
+    chain,
+    visibility,
   };
 
   const parsed = createTaskSchema.safeParse(raw);
@@ -103,6 +115,24 @@ export async function createTask(
   }
   const input = parsed.data;
 
+  // Validate the deadline here so an unparseable value returns a message
+  // instead of throwing inside toISOString() below.
+  let deadlineIso: string | null = null;
+  if (input.deadline) {
+    const d = new Date(input.deadline);
+    if (Number.isNaN(d.getTime())) return { error: "That deadline isn't a valid date." };
+    deadlineIso = d.toISOString();
+  }
+
+  // Bound how many files one task can carry (defence-in-depth against a
+  // bulk upload). Checked before the task is created so nothing partial lands.
+  const attachmentCount = formData
+    .getAll("attachments")
+    .filter((f): f is File => f instanceof File && f.size > 0).length;
+  if (attachmentCount > MAX_ATTACHMENT_COUNT) {
+    return { error: `You can attach at most ${MAX_ATTACHMENT_COUNT} files.` };
+  }
+
   // Task + assignee chain + visibility + audit log all happen atomically
   // inside this one SECURITY DEFINER function rather than as separate
   // client-side inserts — see 0013_create_task_rpc.sql for why.
@@ -110,7 +140,7 @@ export async function createTask(
     p_title: encrypt(input.title),
     p_description: nullableRpcArg(encryptNullable(input.description)),
     p_task_type_id: nullableRpcArg(input.task_type_id),
-    p_deadline: nullableRpcArg(input.deadline ? new Date(input.deadline).toISOString() : null),
+    p_deadline: nullableRpcArg(deadlineIso),
     p_is_personal: input.is_personal,
     p_chain: input.chain,
     p_visibility: input.visibility,

@@ -21,10 +21,10 @@ export function DocumentTemplatesCard({
   const [deletingId, startDelete] = useTransition();
   const router = useRouter();
 
-  function handleDelete(id: string, storagePath: string) {
+  function handleDelete(id: string) {
     if (!window.confirm("Delete this template? This can't be undone.")) return;
     startDelete(async () => {
-      const result = await deleteDocumentTemplate(id, storagePath);
+      const result = await deleteDocumentTemplate(id);
       if (result.error) {
         window.alert(result.error);
         return;
@@ -54,7 +54,7 @@ export function DocumentTemplatesCard({
               )}
               {canManage && (
                 <button
-                  onClick={() => handleDelete(item.id, item.storagePath)}
+                  onClick={() => handleDelete(item.id)}
                   disabled={deletingId}
                   className="shrink-0 text-xs font-medium text-red-500 hover:text-red-700 disabled:opacity-60 dark:text-red-400 dark:hover:text-red-300"
                 >

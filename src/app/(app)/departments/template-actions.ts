@@ -89,15 +89,27 @@ export async function uploadDocumentTemplate(_prevState: { error: string | null 
   return { error: null };
 }
 
-export async function deleteDocumentTemplate(id: string, storagePath: string) {
+export async function deleteDocumentTemplate(id: string) {
   const { error: authError } = await requireAdmin();
   if (authError) return { error: authError };
 
+  // Look the storage path up from the row itself. Never trust a
+  // client-supplied path: an earlier version took the path as an argument,
+  // which let a caller delete any object in the bucket, not the one tied to
+  // this row id.
   const serviceRole = createServiceRoleClient();
+  const { data: row } = await serviceRole
+    .from("document_templates")
+    .select("storage_path")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await serviceRole.from("document_templates").delete().eq("id", id);
   if (error) return { error: friendlyError(error, "We couldn't delete that template") };
 
-  await serviceRole.storage.from("document-templates").remove([storagePath]);
+  if (row?.storage_path) {
+    await serviceRole.storage.from("document-templates").remove([row.storage_path]);
+  }
   revalidatePath("/departments");
   revalidatePath("/forms");
   return { error: null };
