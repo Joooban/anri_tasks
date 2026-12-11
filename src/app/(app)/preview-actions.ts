@@ -15,9 +15,17 @@ export async function setPreview(formData: FormData) {
   const departmentId = formData.get("preview_department_id") as string;
   if (!role || !departmentId) return;
 
+  // Read only on the server (getPreview). httpOnly keeps it out of
+  // document.cookie; secure in production so it isn't sent over plain HTTP.
+  const cookieOptions = {
+    path: "/",
+    sameSite: "lax" as const,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+  };
   const cookieStore = await cookies();
-  cookieStore.set(ROLE_COOKIE, role, { path: "/", sameSite: "lax" });
-  cookieStore.set(DEPT_COOKIE, departmentId, { path: "/", sameSite: "lax" });
+  cookieStore.set(ROLE_COOKIE, role, cookieOptions);
+  cookieStore.set(DEPT_COOKIE, departmentId, cookieOptions);
   redirect("/dashboard");
 }
 

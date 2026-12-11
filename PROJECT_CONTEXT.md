@@ -25,6 +25,23 @@ confirmed live and fixed, plus several Low ones. Full report:
   from the Content-Disposition filename; `createTask` caps attachments at 10 and
   no longer 500s on malformed input; calendar action rejects non-http(s) links.
 
+Follow-up low-priority hardening (migration 0046 + code):
+
+- **0046** — revoked INSERT/UPDATE/DELETE from the `anon` role on all public
+  tables (RLS already denied it; defense-in-depth). SELECT left alone.
+- Personal-file actions (`profile/files-actions.ts`) now check
+  `is_active_member()` explicitly — they write with the service-role client,
+  which bypasses the RLS gate — and cap each user at 100 files.
+- Preview cookies are now `httpOnly` + `secure` (production).
+- The proxy's fail-open on an `is_active_member` RPC error is deliberate (a DB
+  blip must not log out the whole company; RLS still holds) and was left as is.
+
+**Break-glass (`scripts/break-glass.mjs`)** — owner-only emergency access. A
+LOCAL script keyed on the service-role key in `.env.local` (no runtime
+backdoor in the app). `status <email>`; `restore <email> --confirm`
+(allowlist + un-deactivate + set boss_boss); `login-link <email> --confirm`
+(mint a one-time sign-in URL). Use if you lock yourself out.
+
 ## Help panel: free guide + scoped AI drafting assistant (this session)
 
 The persistent bottom-right Help button opens a panel with two separate parts. (1) A free, static guide (`src/lib/help-content.ts`): expandable questions and the support email, no API or database involved. (2) A drafting assistant (`src/components/help/draft-assistant.tsx`, server action `draftText` in `src/app/(app)/help/draft-actions.ts`) that turns a typed description into an Email (Copy button) or a Message (editable, then sent through the existing messaging action).

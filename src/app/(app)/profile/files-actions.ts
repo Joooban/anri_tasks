@@ -8,6 +8,7 @@ import { friendlyError } from "@/lib/friendly-error";
 import { safeStorageName } from "@/lib/storage-path";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MiB, matches the bucket limit (0035)
+const MAX_PERSONAL_FILES = 100; // per-user cap, so one account can't fill storage
 
 async function requireSelf() {
   const supabase = await createClient();
@@ -15,6 +16,12 @@ async function requireSelf() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { userId: null, error: "Not signed in." } as const;
+  // These actions write with the service-role client, which bypasses RLS, so
+  // the is_active_member gate that protects every normal query doesn't apply
+  // here — check it explicitly as a backstop against a removed account whose
+  // JWT is still within its lifetime.
+  const { data: active } = await supabase.rpc("is_active_member");
+  if (!active) return { userId: null, error: "Your account is not active." } as const;
   return { userId: user.id, error: null } as const;
 }
 
@@ -25,6 +32,15 @@ export async function uploadPersonalFile(_prevState: { error: string | null }, f
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a file to upload." };
   if (file.size > MAX_FILE_BYTES) return { error: "That file is too large (25MB max)." };
+
+  const serviceRoleForCount = createServiceRoleClient();
+  const { count } = await serviceRoleForCount
+    .from("personal_files")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", userId);
+  if ((count ?? 0) >= MAX_PERSONAL_FILES) {
+    return { error: `You can store at most ${MAX_PERSONAL_FILES} files. Delete some first.` };
+  }
 
   // Service role rather than the user's own session — same reasoning as
   // task-attachment/document-template uploads (see those actions):
