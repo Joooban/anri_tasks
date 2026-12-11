@@ -40,6 +40,9 @@ export async function createMeeting(
   if (profile.role === "employee") return { error: "Employees can't add meetings." };
   if (isCompanyWide && !canPostCompanyWide) return { error: "Only the President or Supervisors can post company-wide." };
   if (!title || !startAt) return { error: "Title and start time are required." };
+  if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
+    return { error: "Meeting link must start with http:// or https://" };
+  }
 
   const { data: eventId, error } = await supabase.rpc("create_meeting_rpc", {
     p_title: title,

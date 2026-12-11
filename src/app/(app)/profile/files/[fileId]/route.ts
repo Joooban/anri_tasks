@@ -37,7 +37,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     return NextResponse.json({ error: "This file could not be read." }, { status: 410 });
   }
 
-  const asciiName = file.file_name.replace(/[^\x20-\x7E]/g, "_");
+  // Strip non-ASCII, and also the double-quote and backslash, so the name
+  // can't break out of the quoted filename parameter in the header below.
+  const asciiName = file.file_name.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
   return new NextResponse(new Uint8Array(plainBytes), {
     headers: {
       "Content-Type": file.mime_type || "application/octet-stream",

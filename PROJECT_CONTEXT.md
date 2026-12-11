@@ -1,5 +1,30 @@
 # ANRI Task Management System — Project Context
 
+## Security hardening audit (2026-12-12, migrations 0043–0045)
+
+A full security audit (code + live DB) found the core strong (RLS everywhere,
+all SECURITY DEFINER funcs pin search_path, privileged RPCs re-check
+permissions, IDOR-safe downloads, 0 dependency vulns). Two Medium issues were
+confirmed live and fixed, plus several Low ones. Full report:
+`docs/security-audit-2026-12-12.md`.
+
+- **0043** — audit-log forgery: dropped the permissive `audit_log_insert`
+  policy and revoked write grants (the CHECK never pinned `actor_id`, so any
+  member could forge history entries). All real audit writes are SECURITY
+  DEFINER, so nothing legitimate relied on it.
+- **0044** — relay state-machine guards: `block_step_rpc`/`unblock_step_rpc`
+  had no status check (block only the active step; unblock only a blocked one),
+  and every step RPC now rejects transitions on a cancelled task (unblock could
+  previously revive one).
+- **0045** — input limits in the directly-callable RPCs (comment/meeting/
+  nickname/conversation) plus an http(s) scheme check on `meeting_link`. These
+  RPCs are reachable via PostgREST, so the cap must live in the RPC, not just
+  the Server Action.
+- Code (take effect on deploy): `deleteDocumentTemplate` looks the storage path
+  up from the row instead of trusting the client; download routes strip `"`/`\`
+  from the Content-Disposition filename; `createTask` caps attachments at 10 and
+  no longer 500s on malformed input; calendar action rejects non-http(s) links.
+
 ## Help panel: free guide + scoped AI drafting assistant (this session)
 
 The persistent bottom-right Help button opens a panel with two separate parts. (1) A free, static guide (`src/lib/help-content.ts`): expandable questions and the support email, no API or database involved. (2) A drafting assistant (`src/components/help/draft-assistant.tsx`, server action `draftText` in `src/app/(app)/help/draft-actions.ts`) that turns a typed description into an Email (Copy button) or a Message (editable, then sent through the existing messaging action).
