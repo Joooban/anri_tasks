@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { startOfDay, startOfWeek, startOfMonth, startOfYear, subDays, subWeeks, subMonths, subYears, format } from "date-fns";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -5,14 +6,19 @@ import { decrypt } from "@/lib/encryption";
 import type { HealthStatus } from "@/lib/constants";
 import type { Department, TaskStatus } from "@/lib/types";
 
-type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
-
 // A task counts toward a department's stats if that department created it
 // OR is anywhere in its assignee chain (see task_departments view,
 // 0008_department_task_attribution.sql) — not just creator, since the most
 // common case is a task the President/Supervisor assigns to a department
 // they don't themselves belong to.
-async function getDepartmentTaskIds(supabase: SupabaseClient, departmentId: string): Promise<string[]> {
+// Wrapped in React's request-scoped cache(): a department-scoped dashboard
+// render calls this once per widget (completion rate x3, status breakdown,
+// recently completed, needs-attention, trend, health grid, …), all with the
+// same departmentId — cache() collapses those identical lookups into a single
+// task_departments query per department per request. Keyed on departmentId
+// only (it creates its own client), so the key stays stable across callers.
+const getDepartmentTaskIds = cache(async (departmentId: string): Promise<string[]> => {
+  const supabase = await createClient();
   const { data } = await supabase.from("task_departments").select("task_id").eq("department_id", departmentId);
   // task_departments is a view (0008_department_task_attribution.sql), so
   // its columns are generated as nullable regardless of the underlying
@@ -20,7 +26,7 @@ async function getDepartmentTaskIds(supabase: SupabaseClient, departmentId: stri
   // correct even if that ever stops being true.
   const ids = (data ?? []).map((r) => r.task_id).filter((id): id is string => id !== null);
   return Array.from(new Set(ids));
-}
+});
 
 export interface CompletionRate {
   completed: number;
@@ -41,7 +47,7 @@ export async function getCompletionRate(days: number, departmentId?: string, off
   let query = supabase.from("tasks").select("status", { count: "exact" }).gte("created_at", since);
   if (until) query = query.lt("created_at", until);
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) return { completed: 0, total: 0, percent: 0 };
     query = query.in("id", taskIds);
   }
@@ -65,7 +71,7 @@ export async function getAllTimeCompletion(departmentId?: string): Promise<Compl
   const supabase = await createClient();
   let query = supabase.from("tasks").select("status", { count: "exact" });
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) return { completed: 0, total: 0, percent: 0 };
     query = query.in("id", taskIds);
   }
@@ -86,7 +92,7 @@ export async function getTaskStatusBreakdown(departmentId?: string): Promise<Rec
 
   let query = supabase.from("tasks").select("status");
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) return counts;
     query = query.in("id", taskIds);
   }
@@ -148,7 +154,7 @@ export async function getRecentlyCompleted(limit = 8, departmentId?: string): Pr
     .limit(limit);
 
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) return [];
     query = query.in("id", taskIds);
   }
@@ -183,7 +189,7 @@ export async function getNeedsAttentionTasks(days = 14, departmentId?: string): 
     .order("deadline", { ascending: true, nullsFirst: false });
 
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) return [];
     query = query.in("id", taskIds);
   }
@@ -219,7 +225,7 @@ export async function getDepartmentHealthGrid(departments: Department[]): Promis
 
   const results = await Promise.all(
     fullAccountDepts.map(async (dept) => {
-      const taskIds = await getDepartmentTaskIds(supabase, dept.id);
+      const taskIds = await getDepartmentTaskIds(dept.id);
       if (taskIds.length === 0) {
         return { department: dept, health: "green" as HealthStatus, overdueCount: 0, blockedCount: 0, dueSoonCount: 0, doneThisWeekCount: 0 };
       }
@@ -348,7 +354,7 @@ export async function getCompletionRateTrend(bucket: TrendBucket, departmentId?:
 
   let query = supabase.from("tasks").select("status,created_at").gte("created_at", rangeStart.toISOString());
   if (departmentId) {
-    const taskIds = await getDepartmentTaskIds(supabase, departmentId);
+    const taskIds = await getDepartmentTaskIds(departmentId);
     if (taskIds.length === 0) {
       return Array.from({ length: periods }, (_, i) => ({
         label: bucketLabel(bucket, bucketStart(bucket, subPeriod(bucket, now, periods - 1 - i))),
@@ -444,19 +450,25 @@ export async function getDocumentTemplates(): Promise<DocumentTemplateItem[]> {
     uploader: { full_name: string | null; email: string; nickname: string | null } | null;
   }>;
 
-  return Promise.all(
-    rows.map(async (row) => {
-      const { data: signed } = await serviceRole.storage
-        .from("document-templates")
-        .createSignedUrl(row.storage_path, 300);
-      return {
-        id: row.id,
-        fileName: row.file_name,
-        storagePath: row.storage_path,
-        createdAt: row.created_at,
-        uploadedBy: row.uploader?.nickname ?? row.uploader?.full_name ?? row.uploader?.email ?? null,
-        downloadUrl: signed?.signedUrl ?? null,
-      };
-    })
-  );
+  // One batched call for all paths instead of one round trip per row.
+  // createSignedUrls returns results in the same order as the input paths.
+  const paths = rows.map((r) => r.storage_path);
+  const signedByPath = new Map<string, string>();
+  if (paths.length > 0) {
+    const { data: signed } = await serviceRole.storage
+      .from("document-templates")
+      .createSignedUrls(paths, 300);
+    for (const s of signed ?? []) {
+      if (s.path && s.signedUrl) signedByPath.set(s.path, s.signedUrl);
+    }
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    fileName: row.file_name,
+    storagePath: row.storage_path,
+    createdAt: row.created_at,
+    uploadedBy: row.uploader?.nickname ?? row.uploader?.full_name ?? row.uploader?.email ?? null,
+    downloadUrl: signedByPath.get(row.storage_path) ?? null,
+  }));
 }
