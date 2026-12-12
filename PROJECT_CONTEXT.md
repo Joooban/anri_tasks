@@ -1,5 +1,31 @@
 # ANRI Task Management System — Project Context
 
+## Improvements batch (2026-12-12): tests, CI, upload validation, perf, maintenance mode, Sentry
+
+- **Automated tests**: Vitest 3.2.7 (`npm test`), unit tests in `tests/unit/` for
+  pure logic (encryption, form-codes, storage-path, friendly-error,
+  file-signatures). First test runner in the repo; dev-only, prod deps stay at 0
+  vulns. (Vitest 5 — the current major — has a worker runtime that fails on this
+  Windows/Node 22 setup; pinned to the stable v3 line.)
+- **CI**: `.github/workflows/ci.yml` runs test + build + verify on every push/PR.
+  No secrets needed — pages are dynamic so nothing calls Supabase at build time;
+  placeholder public env values suffice.
+- **Upload content validation**: `src/lib/file-signatures.ts` checks magic bytes
+  (not just client-declared MIME) in the task-attachment and document-template
+  upload paths.
+- **Dashboard perf**: `getDepartmentTaskIds` wrapped in React `cache()` (dedupes
+  ~8 identical lookups per render); `getDocumentTemplates` uses batched
+  `createSignedUrls`.
+- **Error monitoring (Sentry)**: `@sentry/nextjs` 11, org `anri-3r` / project
+  `javascript-nextjs`. Client/server/edge init + `instrumentation.ts`
+  (register + onRequestError) + `global-error.tsx` + `withSentryConfig` (imported
+  from `@sentry/nextjs/config` in v11). DSN is public (in source). Error
+  monitoring only — tracing/replay off for the free tier; reporting enabled in
+  production only. The CSP `connect-src` allows `o4512587544133632.ingest.us.sentry.io`.
+  Optional: set `SENTRY_AUTH_TOKEN` in Vercel for source-map upload (readable
+  stack traces); the build works without it.
+- **Still pending**: nightly DB backups (needs a `SUPABASE_DB_URL` GitHub secret).
+
 ## Security hardening audit (2026-12-12, migrations 0043–0045)
 
 A full security audit (code + live DB) found the core strong (RLS everywhere,
