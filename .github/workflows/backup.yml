@@ -1,0 +1,78 @@
+name: Nightly DB backup
+
+# Dumps the production database every night and stores it as a private GitHub
+# artifact (only repo members can download it). Fills the gap left by the
+# Supabase free tier having no managed backups.
+#
+# Requires one repo secret: SUPABASE_DB_URL - the Session pooler connection
+# string (Supabase -> Connect -> Connection string -> Session pooler),
+# IPv4-compatible so it works from GitHub runners. Optionally set
+# BACKUP_PASSPHRASE to gpg-encrypt each dump at rest.
+#
+# If SUPABASE_DB_URL is not set, every step is skipped and the run stays green.
+# Restore with:  pg_restore --clean --if-exists -d "<db-url>" anri-tasks-*.dump
+# (decrypt first if encrypted:  gpg --decrypt file.dump.gpg > file.dump)
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 18:00 UTC = 02:00 Philippine time (low traffic)
+  workflow_dispatch: {} # run on demand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check for the backup secret
+        id: guard
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "SUPABASE_DB_URL is not set - add it in repo Settings. Skipping (run stays green)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dump the database (pg_dump 17, custom format)
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y%m%d-%H%M%S)
+          FILE="anri-tasks-$STAMP.dump"
+          URL="$SUPABASE_DB_URL"
+          case "$URL" in
+            *\?*) URL="$URL&sslmode=require" ;;
+            *)    URL="$URL?sslmode=require" ;;
+          esac
+          docker run --rm postgres:17-alpine \
+            pg_dump --no-owner --no-privileges --format=custom "$URL" > "$FILE"
+          SIZE=$(stat -c%s "$FILE")
+          echo "Dumped $FILE ($SIZE bytes)"
+          if [ "$SIZE" -lt 1000 ]; then
+            echo "Backup file is suspiciously small ($SIZE bytes) - failing." >&2
+            exit 1
+          fi
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+
+      - name: Encrypt the dump (only if BACKUP_PASSPHRASE is set)
+        if: steps.guard.outputs.ready == 'true' && env.BACKUP_PASSPHRASE != ''
+        run: |
+          set -euo pipefail
+          gpg --batch --yes --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 "$FILE"
+          rm -f "$FILE"
+          echo "FILE=$FILE.gpg" >> "$GITHUB_ENV"
+
+      - name: Upload the backup artifact
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ env.FILE }}
+          retention-days: 90
+          if-no-files-found: error
