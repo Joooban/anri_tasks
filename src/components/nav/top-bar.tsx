@@ -38,8 +38,8 @@ export function TopBar({
         <NotificationBell count={notificationCount} items={notifications} recipientId={notificationRecipientId} />
         <ThemeToggle />
         <div className="flex items-center gap-2 border-l border-zinc-200 pl-3 dark:border-zinc-800">
-          <Link href="/profile" className="text-right hover:opacity-70" title="My Profile">
-            <p className="text-sm font-medium leading-tight text-zinc-900 dark:text-zinc-50">
+          <Link href="/profile" className="max-w-[40vw] text-right hover:opacity-70 sm:max-w-none" title="My Profile">
+            <p className="truncate text-sm font-medium leading-tight text-zinc-900 dark:text-zinc-50">
               {fullName || email}
             </p>
             <p className="text-xs leading-tight text-zinc-500 dark:text-zinc-400">
