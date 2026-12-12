@@ -4,6 +4,11 @@ import { getCurrentProfile } from "@/lib/get-current-profile";
 import { getPreview } from "@/lib/get-preview";
 import { getDepartments } from "@/lib/queries";
 import { getUnreadMessageCount } from "@/lib/messaging-queries";
+import {
+  getUnreadNotificationCount,
+  getRecentNotifications,
+  getTasksAwaitingActionCount,
+} from "@/lib/notifications-queries";
 import { getMyPermissions, hasAnyPermission } from "@/lib/get-permissions";
 import { getPendingApprovalCount } from "@/lib/admin-queries";
 import { isDraftingConfigured } from "@/lib/drafting";
@@ -44,10 +49,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Gates the Company Overview / Accounts nav links — true for
   // boss_boss/supervisor (as before) and now also for anyone holding a
   // custom Admin role with at least one permission (0027_admin_roles_and_permissions.sql).
-  const [permissions, unreadMessageCount] = await Promise.all([
-    getMyPermissions(),
-    getUnreadMessageCount(),
-  ]);
+  const [permissions, unreadMessageCount, notificationCount, notifications, tasksAwaitingCount] =
+    await Promise.all([
+      getMyPermissions(),
+      getUnreadMessageCount(),
+      getUnreadNotificationCount(),
+      getRecentNotifications(),
+      getTasksAwaitingActionCount(),
+    ]);
   const canAccessAdmin = hasAnyPermission(permissions);
   // Only counted for accounts that can actually act on a request — seeing a
   // number you can't do anything about would just be confusing, not useful.
@@ -76,6 +85,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       canAccessAdmin={canAccessAdmin}
       unreadMessageCount={unreadMessageCount}
       pendingApprovalCount={pendingApprovalCount}
+      notificationCount={notificationCount}
+      notifications={notifications}
+      tasksAwaitingCount={tasksAwaitingCount}
       draftingConfigured={isDraftingConfigured()}
     >
       {children}

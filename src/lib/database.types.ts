@@ -572,6 +572,69 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          announcement_id: string | null
+          created_at: string
+          id: string
+          read_at: string | null
+          recipient_id: string
+          task_id: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          announcement_id?: string | null
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id: string
+          task_id?: string | null
+          type: string
+        }
+        Update: {
+          actor_id?: string | null
+          announcement_id?: string | null
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id?: string
+          task_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_files: {
         Row: {
           created_at: string
@@ -671,6 +734,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      system_settings: {
+        Row: {
+          id: boolean
+          maintenance: boolean
+          maintenance_message: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          maintenance?: boolean
+          maintenance_message?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          maintenance?: boolean
+          maintenance_message?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       task_assignees: {
         Row: {
@@ -1125,15 +1210,46 @@ export type Database = {
         }
         Returns: undefined
       }
+      maintenance_gate: { Args: Record<PropertyKey, never>; Returns: Json }
+      mark_all_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       mark_conversation_read_rpc: {
         Args: { p_conversation_id: string }
         Returns: undefined
       }
+      mark_notifications_read: { Args: { p_ids: string[] }; Returns: undefined }
       my_department_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_role: { Args: Record<PropertyKey, never>; Returns: string }
       next_task_reference_number: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      notify_assignee: {
+        Args: {
+          p_actor: string
+          p_assignee_type: string
+          p_department: string
+          p_profile: string
+          p_task: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      notify_one: {
+        Args: {
+          p_actor: string
+          p_announcement: string
+          p_recipient: string
+          p_task: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      notify_participants: {
+        Args: { p_actor: string; p_task: string; p_type: string }
+        Returns: undefined
       }
       reactivate_user_rpc: {
         Args: { p_profile_id: string }

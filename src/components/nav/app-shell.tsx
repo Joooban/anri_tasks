@@ -8,6 +8,7 @@ import { Sidebar } from "@/components/nav/sidebar";
 import { TopBar } from "@/components/nav/top-bar";
 import { HelpButton } from "@/components/help/help-button";
 import { PreviewBanner } from "@/components/preview/preview-banner";
+import type { NotificationItem } from "@/lib/notifications-queries";
 import type { Department, Role } from "@/lib/types";
 
 // Below the lg breakpoint the sidebar is an off-canvas drawer (opened via
@@ -26,6 +27,9 @@ export function AppShell({
   canAccessAdmin,
   unreadMessageCount,
   pendingApprovalCount,
+  notificationCount,
+  notifications,
+  tasksAwaitingCount,
   draftingConfigured,
   children,
 }: {
@@ -41,6 +45,9 @@ export function AppShell({
   canAccessAdmin: boolean;
   unreadMessageCount: number;
   pendingApprovalCount: number;
+  notificationCount: number;
+  notifications: NotificationItem[];
+  tasksAwaitingCount: number;
   /** Server-evaluated; passed from the layout so the Help panel can show the drafting section. */
   draftingConfigured?: boolean;
   children: ReactNode;
@@ -85,6 +92,7 @@ export function AppShell({
           canAccessAdmin={canAccessAdmin}
           unreadMessageCount={unreadMessageCount}
           pendingApprovalCount={pendingApprovalCount}
+          tasksAwaitingCount={tasksAwaitingCount}
         />
       </div>
 
@@ -92,7 +100,14 @@ export function AppShell({
         {previewInfo && (
           <PreviewBanner role={previewInfo.role} departmentName={previewInfo.departmentName} />
         )}
-        <TopBar fullName={fullName} email={email} role={topBarRole} onMenuClick={() => setMobileOpen(true)} />
+        <TopBar
+          fullName={fullName}
+          email={email}
+          role={topBarRole}
+          onMenuClick={() => setMobileOpen(true)}
+          notificationCount={notificationCount}
+          notifications={notifications}
+        />
         {/* overflow-x-hidden is a safety net, not the fix for any specific
             bug — a flex/grid child that forgets min-w-0 on truncated text
             (the actual bug class, see task-mini-list.tsx and messages/

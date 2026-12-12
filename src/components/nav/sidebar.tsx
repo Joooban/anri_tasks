@@ -46,6 +46,7 @@ export function Sidebar({
   canAccessAdmin,
   unreadMessageCount,
   pendingApprovalCount,
+  tasksAwaitingCount,
 }: {
   role: Role;
   departmentName: string | null;
@@ -55,6 +56,7 @@ export function Sidebar({
   canAccessAdmin: boolean;
   unreadMessageCount: number;
   pendingApprovalCount: number;
+  tasksAwaitingCount: number;
 }) {
   const pathname = usePathname();
 
@@ -94,6 +96,13 @@ export function Sidebar({
                   <Icon />
                   {item.label}
                 </span>
+                {/* "Tasks awaiting your action" — amber = needs action,
+                    like the Accounts badge (distinct from an unread count). */}
+                {item.href === "/tasks" && tasksAwaitingCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[0.65rem] font-semibold text-white">
+                    {tasksAwaitingCount > 9 ? "9+" : tasksAwaitingCount}
+                  </span>
+                )}
                 {item.href === "/messages" && unreadMessageCount > 0 && (
                   <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[0.65rem] font-semibold text-white">
                     {unreadMessageCount > 9 ? "9+" : unreadMessageCount}
