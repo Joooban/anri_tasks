@@ -31,6 +31,10 @@ function sentence(n: NotificationItem): string {
       return `${who} commented on ${t}`;
     case "task_cancelled":
       return `${t} was cancelled`;
+    case "deadline_soon":
+      return `${t} is due soon`;
+    case "deadline_overdue":
+      return `${t} is overdue`;
     case "announcement_posted":
       return n.announcementTitle ? `New announcement: “${n.announcementTitle}”` : "New announcement";
     default:
