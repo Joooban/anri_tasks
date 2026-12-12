@@ -32,7 +32,9 @@ function buildCsp(nonce: string) {
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' blob: data:`,
     `font-src 'self' data:`,
-    `connect-src 'self' ${supabaseUrl} ${supabaseUrl.replace("https://", "wss://")}`,
+    // Sentry ingest host: lets the browser SDK send error reports. Without
+    // this the strict connect-src would silently block client-side capture.
+    `connect-src 'self' ${supabaseUrl} ${supabaseUrl.replace("https://", "wss://")} https://o4512587544133632.ingest.us.sentry.io`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,

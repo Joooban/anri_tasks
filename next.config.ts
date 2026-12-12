@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   // Already this version's default, set explicitly so a future reader can
@@ -39,4 +40,14 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Wraps the config to upload source maps (for readable stack traces) and wire
+// the SDK. org/project identify the Sentry project; source-map upload only
+// happens when SENTRY_AUTH_TOKEN is set (optional — the build succeeds without
+// it, you just get minified stack traces until it's added in CI/Vercel).
+export default withSentryConfig(nextConfig, {
+  org: "anri-3r",
+  project: "javascript-nextjs",
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+});
