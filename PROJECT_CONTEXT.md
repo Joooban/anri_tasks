@@ -1,6 +1,6 @@
 # ANRI Task Management System — Project Context
 
-## Improvements batch (2026-12-12): tests, CI, upload validation, perf, maintenance mode, Sentry
+## Improvements batch (2026-12-12): tests, CI, upload validation, perf, maintenance mode, Sentry, nightly backups
 
 - **Automated tests**: Vitest 3.2.7 (`npm test`), unit tests in `tests/unit/` for
   pure logic (encryption, form-codes, storage-path, friendly-error,
@@ -24,7 +24,17 @@
   production only. The CSP `connect-src` allows `o4512587544133632.ingest.us.sentry.io`.
   Optional: set `SENTRY_AUTH_TOKEN` in Vercel for source-map upload (readable
   stack traces); the build works without it.
-- **Still pending**: nightly DB backups (needs a `SUPABASE_DB_URL` GitHub secret).
+- **Nightly DB backups**: `.github/workflows/backup.yml` runs `pg_dump
+  --schema=public` (custom format) nightly at 18:00 UTC / 02:00 PH and on
+  `workflow_dispatch`, storing a private artifact (90-day retention). Uses the
+  **Session pooler** connection string (IPv4, works from GitHub runners) in the
+  `SUPABASE_DB_URL` secret; optional `BACKUP_PASSPHRASE` gpg-encrypts each dump.
+  Scoped to `public` because a full-DB dump fails on Supabase-managed schemas
+  the `postgres` role can't fully read. Restore: `pg_restore --clean --if-exists
+  -d "<db-url>" anri-tasks-*.dump`. Verified live (run #3, 80 KB artifact). Note:
+  Supavisor routes on the `postgres.<ref>` username then authenticates to the DB
+  as `postgres`, so a wrong DB password surfaces as `password authentication
+  failed for user "postgres"`.
 
 ## Security hardening audit (2026-12-12, migrations 0043–0045)
 
