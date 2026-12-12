@@ -1,0 +1,38 @@
+name: CI
+
+# Runs the same gate as `npm run verify` plus the unit tests and a production
+# build on every push and pull request. Catches type errors, lint failures,
+# broken builds, and failing tests before they reach Vercel.
+#
+# No secrets needed: every page in this app is dynamic (reads cookies), so
+# nothing calls Supabase at build time — placeholder public env values are
+# enough to type-check and build. If integration tests against a real project
+# are added later, add NEXT_PUBLIC_SUPABASE_URL / _ANON_KEY as repo secrets
+# and reference them here.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key-for-ci-build-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      # Build first so Next generates its route types (LayoutProps etc.),
+      # which tsc --noEmit needs; then run the tsc + eslint gate.
+      - name: Build
+        run: npm run build
+      - name: Type-check and lint
+        run: npm run verify
