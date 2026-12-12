@@ -53,8 +53,17 @@ you@x --confirm` (deactivate every active account except `--keep`, revoke their
 sessions, snapshot the set to the git-ignored `.lockdown-snapshot.json`); `off
 --confirm` (reactivate exactly that snapshot set — never anyone already
 inactive). `on` requires at least one `--keep` and refuses if a lockdown is
-already active. A proxy-level **maintenance-mode banner** (a `system_settings`
-flag) is planned as the polished companion in the improvements batch.
+already active.
+
+**Maintenance mode** (`scripts/lockdown.mjs maintenance <on|off> --confirm`,
+migration 0047) — the soft companion to the hard `on` switch. Flips
+`system_settings.maintenance` (a single-row table, authenticated-read-only via
+RLS, written only by service role). The proxy calls `maintenance_gate()` once
+per request: when the flag is on, everyone except a President (`boss_boss`) is
+redirected to the static public `/maintenance` page; Presidents keep full
+access to verify. Fail-open on RPC error, like the `is_active_member` gate.
+Toggles instantly, changes no accounts. Cost: one extra lightweight RPC per
+request even when off — acceptable for this app's size.
 
 ## Help panel: free guide + scoped AI drafting assistant (this session)
 

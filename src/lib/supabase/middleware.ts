@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/auth-error", "/manifest.json"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/auth-error", "/manifest.json", "/maintenance"];
 
 function isPublicPath(pathname: string) {
   return (
@@ -106,6 +106,24 @@ export async function updateSession(request: NextRequest) {
       url.search = "?reason=inactive";
       const response = NextResponse.redirect(url);
       supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+      response.headers.set("Content-Security-Policy", csp);
+      return response;
+    }
+  }
+
+  // Maintenance mode (system_settings.maintenance, toggled by
+  // scripts/lockdown.mjs): when on, send everyone except a President to the
+  // static /maintenance page. /maintenance is a public path, so it renders
+  // without looping and exempt users still reach the real app. Fail open on
+  // an RPC error — a DB blip must not trap the whole company in maintenance.
+  if (user && !isPublicPath(pathname)) {
+    const { data: gate, error } = await supabase.rpc("maintenance_gate");
+    const g = gate as { maintenance?: boolean; exempt?: boolean } | null;
+    if (!error && g?.maintenance === true && g?.exempt !== true) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/maintenance";
+      url.search = "";
+      const response = NextResponse.redirect(url);
       response.headers.set("Content-Security-Policy", csp);
       return response;
     }

@@ -22,6 +22,14 @@
 //   node scripts/lockdown.mjs logout-all [--keep you@email.com] --confirm
 //   node scripts/lockdown.mjs on --keep you@email.com [--keep other@x] --confirm
 //   node scripts/lockdown.mjs off --confirm
+//   node scripts/lockdown.mjs maintenance <on|off> --confirm
+//
+//   maintenance on/off  flips system_settings.maintenance. When on, the proxy
+//               shows everyone except a President the /maintenance page — a
+//               soft "we're down for maintenance" banner, instantly toggled,
+//               no account changes. You (President) keep full access to
+//               verify. This is gentler than `on`, which hard-deactivates
+//               accounts; use `on` when you need everyone fully locked out.
 //
 //   status      read-only: active vs deactivated counts, live sessions, and
 //               whether a lockdown is currently in effect (snapshot present).
@@ -80,8 +88,10 @@ async function status() {
      from profiles`
   );
   const s = await rows(`select count(*)::int as sessions from auth.sessions`);
+  const m = await rows(`select maintenance from system_settings limit 1`);
   console.log(`\u2022 profiles: ${p[0]?.active ?? "?"} active, ${p[0]?.inactive ?? "?"} deactivated`);
   console.log(`\u2022 live auth sessions: ${s[0]?.sessions ?? "?"}`);
+  console.log(`\u2022 maintenance mode: ${m[0]?.maintenance ? "ON (non-Presidents see the maintenance page)" : "off"}`);
   if (existsSync(SNAPSHOT)) {
     const snap = JSON.parse(readFileSync(SNAPSHOT, "utf8"));
     console.log(`\u2022 LOCKDOWN ACTIVE: ${snap.ids.length} account(s) deactivated at ${snap.at}`);
@@ -147,6 +157,20 @@ async function off() {
   console.log(`\u2714 Lifted lockdown: ${snap.ids.length} account(s) reactivated. They can sign in again.`);
 }
 
-const run = { status, "logout-all": logoutAll, on, off }[cmd];
-if (!run) die(`Usage: node scripts/lockdown.mjs <status|logout-all|on|off> [--keep email] [--confirm]`);
+async function maintenance() {
+  const sub = args[1];
+  if (sub !== "on" && sub !== "off") die("Usage: node scripts/lockdown.mjs maintenance <on|off> --confirm");
+  const want = sub === "on";
+  if (!confirm) {
+    console.log(`Would turn maintenance mode ${sub.toUpperCase()}${want ? " (everyone but a President sees the maintenance page)" : ""}.`);
+    console.log("Re-run with --confirm to apply.");
+    return;
+  }
+  await runSql(`update system_settings set maintenance = ${want}, updated_at = now() where id`);
+  await audit("lockdown_maintenance", { maintenance: want });
+  console.log(`✔ Maintenance mode is now ${want ? "ON — non-Presidents see the maintenance page" : "OFF — normal access restored"}.`);
+}
+
+const run = { status, "logout-all": logoutAll, on, off, maintenance }[cmd];
+if (!run) die(`Usage: node scripts/lockdown.mjs <status|logout-all|on|off|maintenance> [--keep email] [--confirm]`);
 run().catch((e) => die(e.message));
