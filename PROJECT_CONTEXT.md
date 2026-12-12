@@ -42,6 +42,20 @@ backdoor in the app). `status <email>`; `restore <email> --confirm`
 (allowlist + un-deactivate + set boss_boss); `login-link <email> --confirm`
 (mint a one-time sign-in URL). Use if you lock yourself out.
 
+**Lockdown / kill switch (`scripts/lockdown.mjs`)** — owner-only emergency
+"take the system offline" + "log everyone out". LOCAL script, driven through
+the Management API token in `.env.local` (no runtime backdoor). It leans on the
+app's own lever: the proxy re-checks `is_active_member()` every request, so
+setting `profiles.deactivated_at` locks a user out at once and clearing it lets
+them back in. Commands: `status` (read-only); `logout-all [--keep you@x]
+--confirm` (revoke all auth sessions, optionally keep your own); `on --keep
+you@x --confirm` (deactivate every active account except `--keep`, revoke their
+sessions, snapshot the set to the git-ignored `.lockdown-snapshot.json`); `off
+--confirm` (reactivate exactly that snapshot set — never anyone already
+inactive). `on` requires at least one `--keep` and refuses if a lockdown is
+already active. A proxy-level **maintenance-mode banner** (a `system_settings`
+flag) is planned as the polished companion in the improvements batch.
+
 ## Help panel: free guide + scoped AI drafting assistant (this session)
 
 The persistent bottom-right Help button opens a panel with two separate parts. (1) A free, static guide (`src/lib/help-content.ts`): expandable questions and the support email, no API or database involved. (2) A drafting assistant (`src/components/help/draft-assistant.tsx`, server action `draftText` in `src/app/(app)/help/draft-actions.ts`) that turns a typed description into an Email (Copy button) or a Message (editable, then sent through the existing messaging action).
