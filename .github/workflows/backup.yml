@@ -41,7 +41,7 @@ jobs:
       - name: Dump the database (pg_dump 17, custom format)
         if: steps.guard.outputs.ready == 'true'
         run: |
-          set -euo pipefail
+          set -uo pipefail
           STAMP=$(date -u +%Y%m%d-%H%M%S)
           FILE="anri-tasks-$STAMP.dump"
           URL="$SUPABASE_DB_URL"
@@ -51,14 +51,21 @@ jobs:
           esac
           # Scope to the app's own data. A full-database pg_dump trips over
           # Supabase-managed schemas (vault, pgsodium, auth internals, ...)
-          # the postgres role can't fully read. "public" holds every app table
-          # (tasks, profiles, announcements, attachments metadata, ...).
-          docker run --rm postgres:17-alpine \
-            pg_dump --no-owner --no-privileges --schema=public --format=custom "$URL" > "$FILE"
+          # the postgres role can't fully read. "public" holds every app table.
+          # Capture stderr so the real pg_dump error is surfaced (not just
+          # "exit code 1"). pg_dump prints host/user on errors, never the
+          # password, so this is safe to show.
+          if ! docker run --rm postgres:17-alpine \
+                 pg_dump --no-owner --no-privileges --schema=public --format=custom "$URL" > "$FILE" 2> dump_err.txt; then
+            echo "----- pg_dump error output -----"
+            cat dump_err.txt
+            echo "::error::pg_dump failed: $(tr '\n' ' ' < dump_err.txt | tail -c 600)"
+            exit 1
+          fi
           SIZE=$(stat -c%s "$FILE")
           echo "Dumped $FILE ($SIZE bytes)"
           if [ "$SIZE" -lt 1000 ]; then
-            echo "Backup file is suspiciously small ($SIZE bytes) - failing." >&2
+            echo "::error::Backup file suspiciously small ($SIZE bytes)"
             exit 1
           fi
           echo "FILE=$FILE" >> "$GITHUB_ENV"
