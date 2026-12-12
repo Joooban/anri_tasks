@@ -14,6 +14,7 @@ const TASK_LIST_SELECT = `
 export async function getTaskList(options?: {
   status?: string;
   departmentId?: string | null;
+  q?: string;
 }): Promise<TaskListItem[]> {
   const supabase = await createClient();
   let query = supabase
@@ -27,7 +28,7 @@ export async function getTaskList(options?: {
   const { data } = await query;
   if (!data) return [];
 
-  return data.map((row) => {
+  const items = data.map((row) => {
     const assignees = (row.task_assignees ?? []) as Array<{
       step_order: number;
       status: string;
@@ -56,6 +57,20 @@ export async function getTaskList(options?: {
     rest.title = decrypt(rest.title as string);
     rest.description = decryptNullable(rest.description as string | null);
     return { ...rest, active_assignee_label } as unknown as TaskListItem;
+  });
+
+  // Text search runs after decryption (titles/descriptions are encrypted at
+  // rest, so a SQL ILIKE can't see them). Matches title, reference number, or
+  // description, case-insensitively.
+  const needle = options?.q?.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((t) => {
+    const ref = (t as unknown as { reference_number?: string | null }).reference_number ?? "";
+    return (
+      (t.title ?? "").toLowerCase().includes(needle) ||
+      ref.toLowerCase().includes(needle) ||
+      (t.description ?? "").toLowerCase().includes(needle)
+    );
   });
 }
 

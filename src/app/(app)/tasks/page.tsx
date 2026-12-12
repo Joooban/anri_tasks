@@ -20,9 +20,9 @@ const STATUS_FILTERS: (TaskStatus | "all")[] = [
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; department?: string }>;
+  searchParams: Promise<{ status?: string; department?: string; q?: string }>;
 }) {
-  const { status, department } = await searchParams;
+  const { status, department, q } = await searchParams;
   const current = await getCurrentProfile();
   const preview =
     current?.profile.role === "boss_boss" || current?.profile.role === "supervisor"
@@ -38,6 +38,7 @@ export default async function TasksPage({
     // anything on its own (see comment below), so without an explicit
     // choice it falls back to the department being previewed.
     departmentId: department || preview?.departmentId,
+    q,
   });
   const canCreate = current?.profile.role !== "employee" && !preview;
 
@@ -62,7 +63,11 @@ export default async function TasksPage({
               key={s}
               href={{
                 pathname: "/tasks",
-                query: { ...(s !== "all" ? { status: s } : {}), ...(department ? { department } : {}) },
+                query: {
+                  ...(s !== "all" ? { status: s } : {}),
+                  ...(department ? { department } : {}),
+                  ...(q ? { q } : {}),
+                },
               }}
               className={clsx(
                 "rounded-full px-3 py-1 text-xs font-medium",
@@ -76,8 +81,16 @@ export default async function TasksPage({
           ))}
         </div>
 
-        <form className="flex items-center gap-1.5">
+        <form className="flex flex-wrap items-center gap-1.5">
           {status && <input type="hidden" name="status" value={status} />}
+          <input
+            type="search"
+            name="q"
+            defaultValue={q ?? ""}
+            placeholder="Search title or ANRI-TASK-…"
+            aria-label="Search tasks"
+            className="h-7 w-48 rounded-md border border-zinc-300 bg-white px-2 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+          />
           <select
             name="department"
             defaultValue={department ?? ""}
@@ -99,9 +112,21 @@ export default async function TasksPage({
         </form>
       </div>
 
+      {q && (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          {tasks.length} result{tasks.length === 1 ? "" : "s"} for &ldquo;{q}&rdquo; ·{" "}
+          <Link
+            href={{ pathname: "/tasks", query: { ...(status ? { status } : {}), ...(department ? { department } : {}) } }}
+            className="underline hover:text-zinc-700 dark:hover:text-zinc-200"
+          >
+            Clear search
+          </Link>
+        </p>
+      )}
+
       {tasks.length === 0 ? (
         <EmptyState>
-          <p>No tasks here yet.</p>
+          <p>{q ? "No tasks match your search." : "No tasks here yet."}</p>
           {canCreate && (
             <Link href="/tasks/new" className="text-zinc-900 underline dark:text-zinc-50">
               Create the first one
