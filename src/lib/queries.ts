@@ -217,3 +217,9 @@ export async function getTaskDetail(id: string) {
     auditLog: auditLog ?? [],
   };
 }
+
+export async function getTaskMentionables(taskId: string): Promise<{ id: string; name: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_task_mentionables", { p_task_id: taskId });
+  return (data ?? []) as { id: string; name: string }[];
+}

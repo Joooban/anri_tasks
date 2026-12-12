@@ -29,6 +29,8 @@ function sentence(n: NotificationItem): string {
       return `${t} was blocked`;
     case "comment_added":
       return `${who} commented on ${t}`;
+    case "comment_mention":
+      return `${who} mentioned you in ${t}`;
     case "task_cancelled":
       return `${t} was cancelled`;
     case "deadline_soon":

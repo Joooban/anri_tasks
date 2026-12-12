@@ -78,7 +78,7 @@ export async function deleteTask(taskId: string) {
   return { error: null };
 }
 
-export async function addComment(taskId: string, body: string) {
+export async function addComment(taskId: string, body: string, mentionedIds: string[] = []) {
   if (!body.trim()) return { error: "Comment can't be empty." };
   const supabase = await createClient();
   const { data: commentId, error } = await supabase.rpc("add_task_comment_rpc", {
@@ -86,6 +86,15 @@ export async function addComment(taskId: string, body: string) {
     p_body: encrypt(body.trim()),
   });
   if (error || !commentId) return { error: friendlyError(error, "We couldn't post your comment") };
+  // Mention notifications (participants only; validated in the RPC). A failure
+  // here shouldn't fail the comment that already posted — log and move on.
+  if (mentionedIds.length > 0) {
+    const { error: mErr } = await supabase.rpc("add_comment_mentions_rpc", {
+      p_task_id: taskId,
+      p_mentioned_ids: Array.from(new Set(mentionedIds)),
+    });
+    if (mErr) console.error("[add_comment_mentions_rpc]", mErr);
+  }
   revalidateTaskRelatedPaths(taskId);
   return { error: null };
 }

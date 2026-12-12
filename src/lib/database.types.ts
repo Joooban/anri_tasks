@@ -1081,6 +1081,10 @@ export type Database = {
     }
     Functions: {
       add_allowed_email_rpc: { Args: { p_email: string }; Returns: undefined }
+      add_comment_mentions_rpc: {
+        Args: { p_mentioned_ids: string[]; p_task_id: string }
+        Returns: undefined
+      }
       add_task_comment_rpc: {
         Args: { p_body: string; p_task_id: string }
         Returns: string
@@ -1137,6 +1141,10 @@ export type Database = {
         }
         Returns: string
       }
+      create_deadline_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_meeting_rpc: {
         Args: {
           p_company_wide: boolean
@@ -1173,6 +1181,13 @@ export type Database = {
       get_my_permissions_rpc: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      get_task_mentionables: {
+        Args: { p_task_id: string }
+        Returns: {
+          id: string
+          name: string
+        }[]
       }
       get_unread_message_count_rpc: {
         Args: Record<PropertyKey, never>
@@ -1267,6 +1282,12 @@ export type Database = {
       send_message_rpc: {
         Args: { p_body: string; p_conversation_id: string }
         Returns: string
+      }
+      task_participant_ids: {
+        Args: { p_task_id: string }
+        Returns: {
+          id: string
+        }[]
       }
       unblock_step_rpc: { Args: { p_assignee_id: string }; Returns: undefined }
       update_account_rpc: {

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getTaskDetail } from "@/lib/queries";
+import { getTaskDetail, getTaskMentionables } from "@/lib/queries";
 import { getCurrentProfile } from "@/lib/get-current-profile";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { TaskStatusBadge } from "@/components/tasks/task-status-badge";
@@ -25,7 +25,11 @@ export default async function TaskDetailPage({
 }) {
   const { id } = await params;
   const { attachmentError } = await searchParams;
-  const [detail, current] = await Promise.all([getTaskDetail(id), getCurrentProfile()]);
+  const [detail, current, mentionables] = await Promise.all([
+    getTaskDetail(id),
+    getCurrentProfile(),
+    getTaskMentionables(id),
+  ]);
 
   if (!current) notFound();
 
@@ -176,7 +180,7 @@ export default async function TaskDetailPage({
 
       <Card>
         <CardTitle className="mb-3">Comments</CardTitle>
-        <CommentsSection taskId={task.id} comments={comments} />
+        <CommentsSection taskId={task.id} comments={comments} mentionables={mentionables} />
       </Card>
 
       <Card>
