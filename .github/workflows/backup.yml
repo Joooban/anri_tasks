@@ -49,8 +49,12 @@ jobs:
             *\?*) URL="$URL&sslmode=require" ;;
             *)    URL="$URL?sslmode=require" ;;
           esac
+          # Scope to the app's own data. A full-database pg_dump trips over
+          # Supabase-managed schemas (vault, pgsodium, auth internals, ...)
+          # the postgres role can't fully read. "public" holds every app table
+          # (tasks, profiles, announcements, attachments metadata, ...).
           docker run --rm postgres:17-alpine \
-            pg_dump --no-owner --no-privileges --format=custom "$URL" > "$FILE"
+            pg_dump --no-owner --no-privileges --schema=public --format=custom "$URL" > "$FILE"
           SIZE=$(stat -c%s "$FILE")
           echo "Dumped $FILE ($SIZE bytes)"
           if [ "$SIZE" -lt 1000 ]; then
