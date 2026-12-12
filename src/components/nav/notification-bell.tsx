@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { markNotificationsRead, markAllNotificationsRead } from "@/app/(app)/notifications-actions";
 import type { NotificationItem } from "@/lib/notifications-queries";
 
@@ -43,10 +44,37 @@ function hrefFor(n: NotificationItem): string | null {
   return null;
 }
 
-export function NotificationBell({ count, items }: { count: number; items: NotificationItem[] }) {
+export function NotificationBell({
+  count,
+  items,
+  recipientId,
+}: {
+  count: number;
+  items: NotificationItem[];
+  recipientId: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Live updates: when a notification is inserted for this user, re-fetch the
+  // server-rendered count/list. RLS limits delivery to the user's own rows;
+  // the filter is a belt-and-suspenders scope. Falls back to the on-navigation
+  // refresh if the socket can't connect.
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`notifications:${recipientId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${recipientId}` },
+        () => router.refresh()
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [recipientId, router]);
 
   async function openItem(n: NotificationItem) {
     setOpen(false);

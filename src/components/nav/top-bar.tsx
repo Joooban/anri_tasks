@@ -12,6 +12,7 @@ export function TopBar({
   onMenuClick,
   notificationCount,
   notifications,
+  notificationRecipientId,
 }: {
   fullName: string | null;
   email: string;
@@ -19,6 +20,7 @@ export function TopBar({
   onMenuClick?: () => void;
   notificationCount: number;
   notifications: NotificationItem[];
+  notificationRecipientId: string;
 }) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-950">
@@ -33,7 +35,7 @@ export function TopBar({
         </svg>
       </button>
       <div className="flex items-center gap-3">
-        <NotificationBell count={notificationCount} items={notifications} />
+        <NotificationBell count={notificationCount} items={notifications} recipientId={notificationRecipientId} />
         <ThemeToggle />
         <div className="flex items-center gap-2 border-l border-zinc-200 pl-3 dark:border-zinc-800">
           <Link href="/profile" className="text-right hover:opacity-70" title="My Profile">

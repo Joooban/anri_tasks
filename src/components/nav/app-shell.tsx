@@ -29,6 +29,7 @@ export function AppShell({
   pendingApprovalCount,
   notificationCount,
   notifications,
+  notificationRecipientId,
   tasksAwaitingCount,
   draftingConfigured,
   children,
@@ -47,6 +48,7 @@ export function AppShell({
   pendingApprovalCount: number;
   notificationCount: number;
   notifications: NotificationItem[];
+  notificationRecipientId: string;
   tasksAwaitingCount: number;
   /** Server-evaluated; passed from the layout so the Help panel can show the drafting section. */
   draftingConfigured?: boolean;
@@ -107,6 +109,7 @@ export function AppShell({
           onMenuClick={() => setMobileOpen(true)}
           notificationCount={notificationCount}
           notifications={notifications}
+          notificationRecipientId={notificationRecipientId}
         />
         {/* overflow-x-hidden is a safety net, not the fix for any specific
             bug — a flex/grid child that forgets min-w-0 on truncated text

@@ -87,6 +87,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       pendingApprovalCount={pendingApprovalCount}
       notificationCount={notificationCount}
       notifications={notifications}
+      notificationRecipientId={profile.id}
       tasksAwaitingCount={tasksAwaitingCount}
       draftingConfigured={isDraftingConfigured()}
     >
