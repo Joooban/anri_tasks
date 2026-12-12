@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
   const status = sp.get("status") || undefined;
   const department = sp.get("department") || undefined;
   const q = sp.get("q") || undefined;
+  const mineParam = sp.get("mine");
+  const mine = mineParam === "created" || mineParam === "awaiting" ? mineParam : undefined;
 
   const preview =
     current.profile.role === "boss_boss" || current.profile.role === "supervisor"
@@ -31,6 +33,7 @@ export async function GET(request: NextRequest) {
     status: status && status !== "all" ? status : undefined,
     departmentId: department || preview?.departmentId,
     q,
+    mine,
   });
 
   const header = ["Reference", "Title", "Status", "Creator Department", "Current Assignee", "Deadline", "Created"];

@@ -15,8 +15,24 @@ export async function getTaskList(options?: {
   status?: string;
   departmentId?: string | null;
   q?: string;
+  mine?: "created" | "awaiting";
 }): Promise<TaskListItem[]> {
   const supabase = await createClient();
+
+  // "My tasks" views need the caller's id (and department for "awaiting").
+  let userId: string | null = null;
+  let myDept: string | null = null;
+  if (options?.mine) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+    if (userId) {
+      const { data: p } = await supabase.from("profiles").select("department_id").eq("id", userId).maybeSingle();
+      myDept = p?.department_id ?? null;
+    }
+  }
+
   let query = supabase
     .from("tasks")
     .select(TASK_LIST_SELECT)
@@ -24,6 +40,25 @@ export async function getTaskList(options?: {
 
   if (options?.status) query = query.eq("status", options.status);
   if (options?.departmentId) query = query.eq("creator_department_id", options.departmentId);
+
+  if (options?.mine === "created" && userId) {
+    query = query.eq("created_by", userId);
+  } else if (options?.mine === "awaiting" && userId) {
+    // Tasks whose current active step is assigned to me or my department.
+    const orFilter = myDept
+      ? `profile_id.eq.${userId},department_id.eq.${myDept}`
+      : `profile_id.eq.${userId}`;
+    const { data: steps } = await supabase
+      .from("task_assignees")
+      .select("task_id")
+      .eq("status", "active")
+      .or(orFilter);
+    const ids = Array.from(
+      new Set((steps ?? []).map((s) => s.task_id).filter((id): id is string => id !== null))
+    );
+    if (ids.length === 0) return [];
+    query = query.in("id", ids);
+  }
 
   const { data } = await query;
   if (!data) return [];

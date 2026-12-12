@@ -20,9 +20,10 @@ const STATUS_FILTERS: (TaskStatus | "all")[] = [
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; department?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; department?: string; q?: string; mine?: string }>;
 }) {
-  const { status, department, q } = await searchParams;
+  const { status, department, q, mine } = await searchParams;
+  const mineView = mine === "created" || mine === "awaiting" ? mine : undefined;
   const current = await getCurrentProfile();
   const preview =
     current?.profile.role === "boss_boss" || current?.profile.role === "supervisor"
@@ -39,6 +40,7 @@ export default async function TasksPage({
     // choice it falls back to the department being previewed.
     departmentId: department || preview?.departmentId,
     q,
+    mine: mineView,
   });
   const canCreate = current?.profile.role !== "employee" && !preview;
 
@@ -47,7 +49,14 @@ export default async function TasksPage({
   if (status) exportParams.set("status", status);
   if (department) exportParams.set("department", department);
   if (q) exportParams.set("q", q);
+  if (mineView) exportParams.set("mine", mineView);
   const exportHref = `/tasks/export${exportParams.toString() ? `?${exportParams}` : ""}`;
+
+  const QUICK_VIEWS: { key: string | undefined; label: string }[] = [
+    { key: undefined, label: "All tasks" },
+    { key: "awaiting", label: "Awaiting me" },
+    { key: "created", label: "Created by me" },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,6 +72,31 @@ export default async function TasksPage({
         )}
       </div>
 
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_VIEWS.map((v) => (
+          <Link
+            key={v.label}
+            href={{
+              pathname: "/tasks",
+              query: {
+                ...(v.key ? { mine: v.key } : {}),
+                ...(status ? { status } : {}),
+                ...(department ? { department } : {}),
+                ...(q ? { q } : {}),
+              },
+            }}
+            className={clsx(
+              "rounded-full px-3 py-1 text-xs font-semibold",
+              (mineView ?? "") === (v.key ?? "")
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+            )}
+          >
+            {v.label}
+          </Link>
+        ))}
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-1.5">
           {STATUS_FILTERS.map((s) => (
@@ -74,6 +108,7 @@ export default async function TasksPage({
                   ...(s !== "all" ? { status: s } : {}),
                   ...(department ? { department } : {}),
                   ...(q ? { q } : {}),
+                  ...(mineView ? { mine: mineView } : {}),
                 },
               }}
               className={clsx(
@@ -90,6 +125,7 @@ export default async function TasksPage({
 
         <form className="flex flex-wrap items-center gap-1.5">
           {status && <input type="hidden" name="status" value={status} />}
+          {mineView && <input type="hidden" name="mine" value={mineView} />}
           <input
             type="search"
             name="q"
@@ -136,7 +172,7 @@ export default async function TasksPage({
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
           {tasks.length} result{tasks.length === 1 ? "" : "s"} for &ldquo;{q}&rdquo; ·{" "}
           <Link
-            href={{ pathname: "/tasks", query: { ...(status ? { status } : {}), ...(department ? { department } : {}) } }}
+            href={{ pathname: "/tasks", query: { ...(status ? { status } : {}), ...(department ? { department } : {}), ...(mineView ? { mine: mineView } : {}) } }}
             className="underline hover:text-zinc-700 dark:hover:text-zinc-200"
           >
             Clear search
