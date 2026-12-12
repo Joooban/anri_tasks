@@ -42,6 +42,13 @@ export default async function TasksPage({
   });
   const canCreate = current?.profile.role !== "employee" && !preview;
 
+  // Export link carries the current filters so the CSV matches what's shown.
+  const exportParams = new URLSearchParams();
+  if (status) exportParams.set("status", status);
+  if (department) exportParams.set("department", department);
+  if (q) exportParams.set("q", q);
+  const exportHref = `/tasks/export${exportParams.toString() ? `?${exportParams}` : ""}`;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
@@ -110,6 +117,19 @@ export default async function TasksPage({
             Filter
           </button>
         </form>
+
+        {/* Plain <a> (not <Link>) so the browser performs a full navigation
+            to the route handler and downloads the file. */}
+        <a
+          href={exportHref}
+          className="ml-auto flex h-7 items-center gap-1 rounded-md border border-zinc-300 px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          title="Download the tasks shown as a CSV spreadsheet"
+        >
+          <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M8 2v8m0 0 3-3m-3 3L5 7M3 13h10" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Export CSV
+        </a>
       </div>
 
       {q && (
