@@ -8,14 +8,14 @@ import { EmptyState } from "@/components/ui/card";
 import type { TaskStatus } from "@/lib/types";
 import Link from "next/link";
 
-const HISTORY_SELECT = "id,title,status,updated_at,deadline,created_by,creator_department_id,creator_department:departments(name)";
+const HISTORY_SELECT = "id,title,reference_number,status,updated_at,deadline,created_by,creator_department_id,creator_department:departments(name)";
 
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ department?: string; from?: string; to?: string; dateMode?: string }>;
+  searchParams: Promise<{ department?: string; from?: string; to?: string; dateMode?: string; q?: string }>;
 }) {
-  const { department, from, to, dateMode: dateModeParam } = await searchParams;
+  const { department, from, to, dateMode: dateModeParam, q } = await searchParams;
   // "completed" (default) filters by when the task was finished/cancelled
   // (updated_at) — the natural reading of a History log. "deadline" filters
   // by the task's original due date instead, for "what was due in this
@@ -73,7 +73,16 @@ export default async function HistoryPage({
   const rawTasks = [...(companyRows ?? []), ...(personalRows ?? [])]
     .sort((a, b) => (b[dateColumn] ?? "").localeCompare(a[dateColumn] ?? ""))
     .slice(0, 100);
-  const tasks = rawTasks.map((t) => ({ ...t, title: decrypt(t.title) }));
+  const decrypted = rawTasks.map((t) => ({ ...t, title: decrypt(t.title) }));
+  // Text search runs after decryption (titles are encrypted at rest), within
+  // the most-recent 100 rows the queries return. Matches title or reference.
+  const needle = q?.trim().toLowerCase();
+  const tasks = needle
+    ? decrypted.filter((t) => {
+        const ref = (t as unknown as { reference_number?: string | null }).reference_number ?? "";
+        return (t.title ?? "").toLowerCase().includes(needle) || ref.toLowerCase().includes(needle);
+      })
+    : decrypted;
   const taskIds = tasks.map((t) => t.id);
 
   const { data: auditRows } = taskIds.length
@@ -95,13 +104,27 @@ export default async function HistoryPage({
     auditByTask.set(taskId, list);
   }
 
-  const hasFilters = Boolean(department || from || to || dateModeParam);
+  const hasFilters = Boolean(department || from || to || dateModeParam || q);
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Activity Log</h1>
 
       <form className="flex flex-wrap items-end gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex w-full flex-col gap-1 sm:w-auto">
+          <label htmlFor="q" className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+            Search
+          </label>
+          <input
+            id="q"
+            type="search"
+            name="q"
+            defaultValue={q ?? ""}
+            placeholder="Title or ANRI-TASK-…"
+            className="h-8 w-full rounded-md border border-zinc-300 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 sm:w-auto sm:min-w-[12rem]"
+          />
+        </div>
+
         <div className="flex w-full flex-col gap-1 sm:w-auto">
           <label htmlFor="department" className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             Department
