@@ -6,6 +6,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { friendlyError } from "@/lib/friendly-error";
 import { safeStorageName } from "@/lib/storage-path";
 import { parseFormFilename } from "@/lib/form-codes";
+import { contentMatchesMime } from "@/lib/file-signatures";
 
 const ALLOWED_TEMPLATE_MIME_TYPES = new Set([
   "application/pdf",
@@ -65,6 +66,11 @@ export async function uploadDocumentTemplate(_prevState: { error: string | null 
   const objectName = `${crypto.randomUUID()}-${safeStorageName(file.name)}`;
   const path = department ? `forms/${department.slug}/${objectName}` : objectName;
   const bytes = Buffer.from(await file.arrayBuffer());
+  // file.type cleared the allow-list above, but it is client-controlled —
+  // confirm the actual bytes match the declared type before storing.
+  if (!contentMatchesMime(bytes, file.type)) {
+    return { error: "That file's contents don't match its type. Re-save it as a real PDF, Word, Excel, or PowerPoint file." };
+  }
   const { error: uploadError } = await serviceRole.storage
     .from("document-templates")
     .upload(path, bytes, { contentType: file.type });

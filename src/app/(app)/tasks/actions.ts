@@ -7,6 +7,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { encrypt, encryptNullable, encryptBuffer } from "@/lib/encryption";
 import { friendlyError } from "@/lib/friendly-error";
 import { safeStorageName } from "@/lib/storage-path";
+import { contentMatchesMime } from "@/lib/file-signatures";
 import { nullableRpcArg } from "@/lib/rpc-utils";
 import { revalidateTaskRelatedPaths } from "@/lib/revalidate-task-paths";
 
@@ -175,6 +176,12 @@ export async function createTask(
       // route.ts) can turn it back into the real file; the original name/
       // size/type are kept as plain metadata to render/serve it correctly.
       const plainBytes = Buffer.from(await file.arrayBuffer());
+      // The declared MIME passed the allow-list above, but it is
+      // client-controlled — confirm the real bytes match before storing.
+      if (!contentMatchesMime(plainBytes, file.type)) {
+        failedFiles.push(file.name);
+        continue;
+      }
       const encryptedBytes = encryptBuffer(plainBytes);
       const { error: uploadError } = await serviceRole.storage
         .from("task-attachments")
