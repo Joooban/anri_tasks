@@ -113,3 +113,15 @@ export function FormsIcon() {
     </IconBase>
   );
 }
+
+export function ReportsIcon() {
+  return (
+    <IconBase>
+      <path d="M3 17V4" />
+      <path d="M3 17h14" />
+      <rect x="6" y="10" width="2.5" height="4" rx="0.5" />
+      <rect x="10.5" y="7" width="2.5" height="7" rx="0.5" />
+      <rect x="15" y="12" width="2.5" height="2" rx="0.5" />
+    </IconBase>
+  );
+}

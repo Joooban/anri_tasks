@@ -14,6 +14,7 @@ import {
   MessagesIcon,
   AnnouncementsIcon,
   AccountsIcon,
+  ReportsIcon,
 } from "@/components/nav/nav-icons";
 import type { Department, Role } from "@/lib/types";
 import type { ComponentType } from "react";
@@ -23,6 +24,7 @@ interface NavItem {
   label: string;
   icon: ComponentType;
   adminOnly?: boolean;
+  bossOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -32,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/forms", label: "Forms", icon: FormsIcon },
   { href: "/calendar", label: "Calendar", icon: CalendarIcon },
   { href: "/history", label: "Activity Log", icon: ActivityLogIcon },
+  { href: "/reports", label: "Reports", icon: ReportsIcon, bossOnly: true },
   { href: "/messages", label: "Messages", icon: MessagesIcon },
   { href: "/announcements", label: "Announcements", icon: AnnouncementsIcon },
   { href: "/accounts", label: "Accounts", icon: AccountsIcon, adminOnly: true },
@@ -78,7 +81,11 @@ export function Sidebar({
       </div>
 
       <ul className="flex flex-1 flex-col gap-1">
-        {NAV_ITEMS.filter((item) => !item.adminOnly || canAccessAdmin).map((item) => {
+        {NAV_ITEMS.filter(
+          (item) =>
+            (!item.adminOnly || canAccessAdmin) &&
+            (!item.bossOnly || role === "boss_boss" || role === "supervisor")
+        ).map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
           return (
