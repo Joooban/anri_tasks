@@ -1,7 +1,10 @@
 name: Uptime check
 
-# Pings the app's health endpoint every ~15 minutes. If it's down (or returns a
-# non-2xx), the job fails — GitHub emails the repo admins about the failed run.
+# A lightweight uptime BACKSTOP. GitHub bills private-repo Actions by the minute
+# rounded up per run, so frequent cron pings would burn the free tier fast — this
+# runs only every 6 hours. For real (5-minute) monitoring on the free tier, point
+# a free external service like UptimeRobot (uptimerobot.com) at
+# <your-url>/api/health instead — it uses no GitHub Actions minutes.
 #
 # Set a repo VARIABLE named PRODUCTION_URL (Settings -> Secrets and variables ->
 # Actions -> Variables) to your live URL, e.g. https://anri-tasks.vercel.app
@@ -9,7 +12,7 @@ name: Uptime check
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "0 */6 * * *" # every 6 hours (free-tier friendly)
   workflow_dispatch: {}
 
 permissions:
