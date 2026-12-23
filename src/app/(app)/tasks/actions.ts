@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -212,4 +213,39 @@ export async function createTask(
       ? `/tasks/${taskId}?attachmentError=${encodeURIComponent(failedFiles.join(", "))}`
       : `/tasks/${taskId}`
   );
+}
+
+export async function saveTaskTemplate(input: {
+  name: string;
+  title: string;
+  description: string;
+  taskTypeId: string | null;
+  chain: { assignee_type: string; department_id: string | null; profile_id: string | null; requires_confirmation: boolean }[];
+  visibility: { department_id: string | null; profile_id: string | null }[];
+  isPersonal: boolean;
+}): Promise<{ error: string | null }> {
+  const name = input.name.trim();
+  if (!name) return { error: "Template name is required." };
+  if (name.length > 100) return { error: "Template name is too long (100 characters max)." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_task_template_rpc", {
+    p_name: name,
+    p_title: nullableRpcArg(input.title.trim() ? encrypt(input.title.trim()) : null),
+    p_description: nullableRpcArg(input.description.trim() ? encrypt(input.description.trim()) : null),
+    p_task_type_id: nullableRpcArg(input.taskTypeId || null),
+    p_chain: input.chain,
+    p_visibility: input.visibility,
+    p_is_personal: input.isPersonal,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't save the template") };
+  revalidatePath("/tasks/new");
+  return { error: null };
+}
+
+export async function deleteTaskTemplate(id: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_task_template_rpc", { p_id: id });
+  if (error) return { error: friendlyError(error, "We couldn't delete the template") };
+  revalidatePath("/tasks/new");
+  return { error: null };
 }

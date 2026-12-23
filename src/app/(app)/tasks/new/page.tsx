@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getDepartments, getProfiles, getTaskTypes } from "@/lib/queries";
+import { getDepartments, getProfiles, getTaskTypes, getTaskTemplates } from "@/lib/queries";
 import { getCurrentProfile } from "@/lib/get-current-profile";
 import { getPreview } from "@/lib/get-preview";
 import { TaskForm } from "@/components/tasks/task-form";
@@ -15,10 +15,11 @@ export default async function NewTaskPage() {
     (await getPreview()) !== null;
   if (isPreviewing) redirect("/tasks");
 
-  const [departments, allProfiles, taskTypes] = await Promise.all([
+  const [departments, allProfiles, taskTypes, templates] = await Promise.all([
     getDepartments(),
     getProfiles(),
     getTaskTypes(),
+    getTaskTemplates(),
   ]);
   // Removed accounts (see 0028_user_deactivation.sql) shouldn't be pickable
   // for new work going forward — they stay in the app's history untouched.
@@ -36,6 +37,9 @@ export default async function NewTaskPage() {
         taskTypes={taskTypes}
         forms={forms}
         creatorDepartmentId={current.profile.department_id}
+        templates={templates}
+        canManageAllTemplates={current.profile.role === "boss_boss" || current.profile.role === "supervisor"}
+        currentUserId={current.profile.id}
       />
     </div>
   );

@@ -937,6 +937,61 @@ export type Database = {
         }
         Relationships: []
       }
+      task_templates: {
+        Row: {
+          chain: NonNullable<Json>
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          is_personal: boolean
+          name: string
+          task_type_id: string | null
+          title: string | null
+          visibility: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          chain?: NonNullable<Json>
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          is_personal?: boolean
+          name: string
+          task_type_id?: string | null
+          title?: string | null
+          visibility?: NonNullable<Json>
+        }
+        Update: {
+          chain?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          is_personal?: boolean
+          name?: string
+          task_type_id?: string | null
+          title?: string | null
+          visibility?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_templates_task_type_id_fkey"
+            columns: ["task_type_id"]
+            isOneToOne: false
+            referencedRelation: "task_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_types: {
         Row: {
           color: string
@@ -1168,12 +1223,25 @@ export type Database = {
         }
         Returns: string
       }
+      create_task_template_rpc: {
+        Args: {
+          p_chain: Json
+          p_description: string
+          p_is_personal: boolean
+          p_name: string
+          p_task_type_id: string
+          p_title: string
+          p_visibility: Json
+        }
+        Returns: string
+      }
       delete_admin_role_rpc: { Args: { p_role_id: string }; Returns: undefined }
       delete_announcement_rpc: { Args: { p_id: string }; Returns: undefined }
       delete_cancelled_task_rpc: {
         Args: { p_task_id: string }
         Returns: undefined
       }
+      delete_task_template_rpc: { Args: { p_id: string }; Returns: undefined }
       finish_unconfirmable_step_rpc: {
         Args: { p_assignee_id: string }
         Returns: undefined

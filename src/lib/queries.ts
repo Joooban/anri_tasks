@@ -223,3 +223,34 @@ export async function getTaskMentionables(taskId: string): Promise<{ id: string;
   const { data } = await supabase.rpc("get_task_mentionables", { p_task_id: taskId });
   return (data ?? []) as { id: string; name: string }[];
 }
+
+export interface TaskTemplate {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  task_type_id: string | null;
+  chain: { assignee_type: "department" | "individual"; department_id: string | null; profile_id: string | null; requires_confirmation: boolean }[];
+  visibility: { department_id: string | null; profile_id: string | null }[];
+  is_personal: boolean;
+  created_by: string;
+}
+
+export async function getTaskTemplates(): Promise<TaskTemplate[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("task_templates")
+    .select("id,name,title,description,task_type_id,chain,visibility,is_personal,created_by")
+    .order("name");
+  return (data ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    title: t.title ? decrypt(t.title) : "",
+    description: t.description ? decrypt(t.description) : "",
+    task_type_id: t.task_type_id,
+    chain: (t.chain as TaskTemplate["chain"]) ?? [],
+    visibility: (t.visibility as TaskTemplate["visibility"]) ?? [],
+    is_personal: t.is_personal,
+    created_by: t.created_by,
+  }));
+}
