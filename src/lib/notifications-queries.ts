@@ -84,12 +84,16 @@ export async function getTasksAwaitingActionCount(): Promise<number> {
     ? `profile_id.eq.${user.id},department_id.eq.${deptId}`
     : `profile_id.eq.${user.id}`;
 
-  const { count } = await supabase
+  const { data } = await supabase
     .from("task_assignees")
-    .select("id,tasks!inner(status)", { count: "exact", head: true })
+    .select("id,task:tasks!inner(status)")
     .eq("status", "active")
-    .or(orFilter)
-    .not("tasks.status", "in", "(done,cancelled)");
+    .or(orFilter);
 
-  return count ?? 0;
+  // Exclude active steps left on a cancelled/done task. Filtered in JS rather
+  // than with an embedded PostgREST filter (whose alias semantics fail open).
+  return (data ?? []).filter((r) => {
+    const status = (r as unknown as { task: { status: string } | null }).task?.status;
+    return status !== "done" && status !== "cancelled";
+  }).length;
 }

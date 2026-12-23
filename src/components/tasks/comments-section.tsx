@@ -50,11 +50,12 @@ export function CommentsSection({
     const text = e.target.value;
     setValue(text);
     const caret = e.target.selectionStart ?? text.length;
-    // An "@word" immediately before the caret, at the start or after whitespace.
-    const match = /(?:^|\s)@([\p{L}\p{N}_ ]{0,40})$/u.exec(text.slice(0, caret));
+    // A single-token "@word" immediately before the caret (at the start or after
+    // whitespace). Excluding spaces keeps the picker from re-opening mid-sentence
+    // when a later word happens to match a name; the inserted "@Full Name" is
+    // matched for submit by a plain includes(), which doesn't need the regex.
+    const match = /(?:^|\s)@([\p{L}\p{N}_]{0,40})$/u.exec(text.slice(0, caret));
     if (match && mentionables.length > 0) {
-      // The matched group may greedily include trailing spaces from full names;
-      // trim to the query token for filtering, but anchor "@" position correctly.
       const q = match[1];
       setQuery(q);
       setMentionStart(caret - q.length - 1);

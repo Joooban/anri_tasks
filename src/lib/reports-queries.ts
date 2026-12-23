@@ -19,15 +19,19 @@ export async function getOpenWorkload(): Promise<WorkloadRow[]> {
     .select(
       "assignee_type,department:departments(name),profile:profiles!task_assignees_profile_id_fkey(full_name,nickname,email),task:tasks!inner(status)"
     )
-    .eq("status", "active")
-    .not("task.status", "in", "(done,cancelled)");
+    .eq("status", "active");
 
   const map = new Map<string, number>();
   for (const r of (data ?? []) as unknown as Array<{
     assignee_type: string;
     department: { name: string } | null;
     profile: { full_name: string | null; nickname: string | null; email: string } | null;
+    task: { status: string } | null;
   }>) {
+    // Exclude active steps that linger on a cancelled/done task. Filtered in JS
+    // (not via an embedded PostgREST filter, whose alias semantics are easy to
+    // get subtly wrong and fail open).
+    if (!r.task || r.task.status === "done" || r.task.status === "cancelled") continue;
     const name =
       r.assignee_type === "department"
         ? r.department?.name ?? "—"
