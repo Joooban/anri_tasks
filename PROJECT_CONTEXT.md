@@ -1,5 +1,43 @@
 # ANRI Task Management System — Project Context
 
+## Feature upgrade batch (2026-12-23)
+
+Built on top of the notifications suite. Migrations 0051–0053.
+
+- **Task search** (Tasks + Activity Log): search box matching title / ANRI-TASK-
+  reference / description, run in-app after decryption (titles are encrypted, so
+  no SQL ILIKE). `getTaskList` gained `q`.
+- **"My tasks" quick views**: All / Awaiting me / Created by me (`getTaskList`
+  `mine` option), carried across chips, search, and CSV export.
+- **CSV export** of the task list (`/tasks/export` route, `src/lib/csv.ts` with
+  unit tests), scoped like the page.
+- **@mentions** (migration 0051): type `@` in a comment → autocomplete of task
+  participants; `comment_mention` notification. `get_task_mentionables` +
+  `add_comment_mentions_rpc` restrict to participants (gated by `can_view_task`)
+  so titles don't leak.
+- **Task templates** (migration 0052): `task_templates` (title/description
+  encrypted, name plaintext) + create/delete RPCs; New Task page can start from
+  / save as / delete a template (chain + title + description + type + visibility
+  + personal flag; deadline stays per-task).
+- **Recurring tasks** (migration 0053): `recurring_task_schedules` +
+  `create_task_from_template` (mirrors `create_task_rpc` from a template) +
+  `run_due_recurring_tasks` (daily runner, advances to next future date, no
+  backfill) + management RPCs. `/tasks/recurring` UI; daily GitHub Action
+  (`recurring-tasks.yml`, 06:00 PH) runs it via the `SUPABASE_DB_URL` secret.
+- **Management Reports** (`/reports`, President/Supervisor only, nav item
+  `bossOnly`): completion overview (completed/open/overdue + avg days),
+  open workload per assignee, slowest departments (avg step duration).
+  `src/lib/reports-queries.ts`, service-role (no encrypted titles read).
+- **Uptime monitoring**: public `/api/health` (liveness, no DB) + `uptime.yml`
+  pinging it every 15 min; set repo **variable** `PRODUCTION_URL` to activate
+  (skips/green until then).
+- **Accessibility**: `aria-current` on the active nav link, sr-only context on
+  count badges (icons were already `aria-hidden`, root `lang="en"`).
+- **Deadline reminders** (migration 0050) + **real-time bell** (migration 0049)
+  shipped just before this batch.
+- Note: the DB is production-only (no staging), so full E2E tests aren't run in
+  CI (they'd create prod data); test growth stays in safe unit/logic coverage.
+
 ## Improvements batch (2026-12-12): tests, CI, upload validation, perf, maintenance mode, Sentry, nightly backups
 
 - **Automated tests**: Vitest 3.2.7 (`npm test`), unit tests in `tests/unit/` for
