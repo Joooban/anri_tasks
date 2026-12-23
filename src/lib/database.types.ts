@@ -735,6 +735,58 @@ export type Database = {
           },
         ]
       }
+      recurring_task_schedules: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string
+          frequency: string
+          id: string
+          interval_count: number
+          last_created_at: string | null
+          next_run_on: string
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by: string
+          frequency: string
+          id?: string
+          interval_count?: number
+          last_created_at?: string | null
+          next_run_on: string
+          template_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string
+          frequency?: string
+          id?: string
+          interval_count?: number
+          last_created_at?: string | null
+          next_run_on?: string
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_task_schedules_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_task_schedules_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "task_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       system_settings: {
         Row: {
           id: boolean
@@ -1211,6 +1263,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_recurring_schedule_rpc: {
+        Args: {
+          p_frequency: string
+          p_interval: number
+          p_start_on: string
+          p_template_id: string
+        }
+        Returns: string
+      }
+      create_task_from_template: {
+        Args: { p_creator: string; p_template_id: string }
+        Returns: string
+      }
       create_task_rpc: {
         Args: {
           p_chain: Json
@@ -1239,6 +1304,10 @@ export type Database = {
       delete_announcement_rpc: { Args: { p_id: string }; Returns: undefined }
       delete_cancelled_task_rpc: {
         Args: { p_task_id: string }
+        Returns: undefined
+      }
+      delete_recurring_schedule_rpc: {
+        Args: { p_id: string }
         Returns: undefined
       }
       delete_task_template_rpc: { Args: { p_id: string }; Returns: undefined }
@@ -1347,9 +1416,17 @@ export type Database = {
         Returns: undefined
       }
       remove_user_rpc: { Args: { p_profile_id: string }; Returns: undefined }
+      run_due_recurring_tasks: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       send_message_rpc: {
         Args: { p_body: string; p_conversation_id: string }
         Returns: string
+      }
+      set_recurring_schedule_active_rpc: {
+        Args: { p_active: boolean; p_id: string }
+        Returns: undefined
       }
       task_participant_ids: {
         Args: { p_task_id: string }

@@ -249,3 +249,39 @@ export async function deleteTaskTemplate(id: string): Promise<{ error: string | 
   revalidatePath("/tasks/new");
   return { error: null };
 }
+
+export async function createRecurringSchedule(input: {
+  templateId: string;
+  frequency: string;
+  intervalCount: number;
+  startOn: string;
+}): Promise<{ error: string | null }> {
+  if (!input.templateId) return { error: "Pick a template." };
+  if (!input.startOn) return { error: "Pick a start date." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_recurring_schedule_rpc", {
+    p_template_id: input.templateId,
+    p_frequency: input.frequency,
+    p_interval: input.intervalCount,
+    p_start_on: input.startOn,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't create the schedule") };
+  revalidatePath("/tasks/recurring");
+  return { error: null };
+}
+
+export async function setRecurringActive(id: string, active: boolean): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_recurring_schedule_active_rpc", { p_id: id, p_active: active });
+  if (error) return { error: friendlyError(error, "We couldn't update the schedule") };
+  revalidatePath("/tasks/recurring");
+  return { error: null };
+}
+
+export async function deleteRecurringSchedule(id: string): Promise<{ error: string | null }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_recurring_schedule_rpc", { p_id: id });
+  if (error) return { error: friendlyError(error, "We couldn't delete the schedule") };
+  revalidatePath("/tasks/recurring");
+  return { error: null };
+}

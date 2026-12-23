@@ -63,12 +63,20 @@ export default async function TasksPage({
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Tasks</h1>
         {canCreate && (
-          <Link
-            href="/tasks/new"
-            className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover dark:bg-brand dark:text-white dark:hover:bg-brand-hover"
-          >
-            + New Task
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/tasks/recurring"
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Recurring
+            </Link>
+            <Link
+              href="/tasks/new"
+              className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover dark:bg-brand dark:text-white dark:hover:bg-brand-hover"
+            >
+              + New Task
+            </Link>
+          </div>
         )}
       </div>
 

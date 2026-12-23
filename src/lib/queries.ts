@@ -254,3 +254,34 @@ export async function getTaskTemplates(): Promise<TaskTemplate[]> {
     created_by: t.created_by,
   }));
 }
+
+export interface RecurringScheduleItem {
+  id: string;
+  templateId: string;
+  templateName: string;
+  frequency: string;
+  intervalCount: number;
+  nextRunOn: string;
+  active: boolean;
+  lastCreatedAt: string | null;
+  createdBy: string;
+}
+
+export async function getRecurringSchedules(): Promise<RecurringScheduleItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("recurring_task_schedules")
+    .select("id,template_id,frequency,interval_count,next_run_on,active,last_created_at,created_by,template:task_templates(name)")
+    .order("next_run_on");
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    templateId: r.template_id,
+    templateName: (r.template as unknown as { name: string } | null)?.name ?? "(deleted template)",
+    frequency: r.frequency,
+    intervalCount: r.interval_count,
+    nextRunOn: r.next_run_on,
+    active: r.active,
+    lastCreatedAt: r.last_created_at,
+    createdBy: r.created_by,
+  }));
+}
