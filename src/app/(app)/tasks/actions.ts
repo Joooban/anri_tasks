@@ -64,8 +64,11 @@ const createTaskSchema = z.object({
   task_type_id: z.string().uuid().nullable(),
   deadline: z.string().optional(),
   is_personal: z.boolean(),
-  chain: z.array(chainStepSchema).min(1, "At least one assignee is required"),
-  visibility: z.array(visibilitySchema),
+  chain: z
+    .array(chainStepSchema)
+    .min(1, "At least one assignee is required")
+    .max(25, "Too many steps in the chain (25 max)."),
+  visibility: z.array(visibilitySchema).max(50, "Too many visibility entries (50 max)."),
 });
 
 export interface CreateTaskState {
